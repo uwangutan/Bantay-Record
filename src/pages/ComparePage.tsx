@@ -60,23 +60,27 @@ function StatusTag({ badge }: { badge: DossierStatusBadge }) {
     switch (badge) {
       case 'Completed':
       case 'Cleared':
-        return 'border-[var(--status-verified)] text-[var(--status-verified)]';
+        return 'text-[var(--status-verified)]';
       case 'COA Flagged':
       case 'Under Investigation':
       case 'Unfulfilled':
-        return 'border-[var(--accent-red)] text-[var(--accent-red)]';
+        return 'text-[var(--accent-red)]';
       case 'Stalled':
-        return 'border-[var(--accent-gold)] text-[var(--text-primary)]';
+        return 'text-[var(--text-primary)] underline decoration-[var(--accent-gold)] decoration-2 underline-offset-4';
       default:
-        return 'border-[var(--accent-blue)] text-[var(--accent-blue)]';
+        return 'text-[var(--accent-blue)]';
     }
   })();
 
+  const isFlag =
+    badge === 'COA Flagged' || badge === 'Under Investigation' || badge === 'Unfulfilled';
+  const isDone = badge === 'Completed' || badge === 'Cleared';
+
   return (
-    <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${cls}`}
-    >
-      {badge}
+    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${cls}`}>
+      {isDone && <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />}
+      {isFlag && <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />}
+      <span>{badge}</span>
     </span>
   );
 }
