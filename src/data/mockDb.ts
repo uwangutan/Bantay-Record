@@ -223,7 +223,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
         archive_url:
           'https://web.archive.org/web/20260521104412/https://legacy.senate.gov.ph/lis/bill_res.aspx?congress=19&q=SBN-1904',
         editorial_status: 'published',
-        verified_by: 'M. Santos (Copywriter)',
+        verified_by: 'M. Santos (Editor)',
         verified_at: '2026-11-18',
       },
       {
@@ -243,7 +243,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
         archive_url:
           'https://web.archive.org/web/20260620091422/https://www.coa.gov.ph/reports/annual-audit-reports/cebu-province-2025',
         editorial_status: 'published',
-        verified_by: 'M. Santos (Copywriter)',
+        verified_by: 'M. Santos (Editor)',
         verified_at: '2026-11-18',
       },
     ],
@@ -855,7 +855,7 @@ export const MOCK_DONOR_LEDGER: DonorLedgerEntry[] = [
     category: 'Academic / Media Fellowship',
     amount_php: 450000,
     fiscal_year: '2026',
-    purpose: 'Cebu Province public record digitization & human copywriter verification desk',
+    purpose: 'Cebu Province public record digitization & human editor verification desk',
   },
   {
     id: 'don-02',
@@ -938,6 +938,6 @@ export const AI_EXTRACTION_GOVERNANCE_RULES: string[] = [
   'Zero-Hallucination & No-Link-No-Claim Rule: No claim, date, budget figure, or legal status may exist without an explicit primary source_url.',
   'RA 10175 Strict Attribution Rule: All findings are attributed neutrally to the issuing institution (e.g., "According to the COA 2025 Annual Audit Report...").',
   'Deterministic Extraction Parameters: Temperature 0.1, Top-K 20, Top-P 0.90, strict application/json schema validation.',
-  'Human Editorial Publish Lock: All AI-extracted records default to editorial_status = "draft" and cannot render publicly until verified and published by a human copywriter.',
+  'Human Editorial Publish Lock: All AI-extracted records default to editorial_status = "draft" and cannot render publicly until verified and published by a human editor.',
   'Permanent Archiving: Every primary source_url is paired with an Internet Archive Wayback Machine snapshot URL to eliminate post-election link rot.',
 ];

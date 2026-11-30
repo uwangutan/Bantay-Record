@@ -39,6 +39,36 @@ export type DocumentType =
   | 'News Archive'
   | 'Registry Record';
 
+export type EditorRole = 'super_admin' | 'editor';
+
+export interface EditorProfile {
+  id: number;
+  uid: string | null;
+  email: string;
+  role: EditorRole;
+  first_name: string | null;
+  middle_initial: string | null;
+  last_name: string | null;
+  pen_name: string | null;
+  display_name: string;
+  mfa_enforced: boolean;
+  is_active: boolean;
+  invited_by_editor_id: number | null;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface EditorialAuditLogEntry {
+  id: number;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  verified_by_editor_id: number;
+  editor_display_name: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
 export interface LocationBarangay {
   id: string;
   province: string;
@@ -88,6 +118,7 @@ export interface DossierItem {
   archive_url?: string;
   editorial_status: EditorialStatus;
   verified_by?: string;
+  verified_by_editor_id?: number | null;
   verified_at?: string;
   community_verified?: boolean;
   official_response?: OfficialResponseEntry | null;
@@ -155,6 +186,7 @@ export interface CommunitySubmission {
   submitted_at: string;
   status: 'pending_review' | 'approved' | 'rejected';
   reviewer_note?: string;
+  reviewed_by_editor_id?: number | null;
 }
 
 export interface ExtractedDossierItemPayload {

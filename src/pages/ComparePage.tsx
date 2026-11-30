@@ -14,15 +14,13 @@ export function ComparePage() {
     <div className="space-y-6">
       <header className="border-b border-[var(--border-hairline)] pb-6">
         <p className="text-xs font-medium text-[var(--text-secondary)]">
-          Side-by-Side Comparison · Gate 1 Foundation
+          Side-by-Side Comparison
         </p>
         <h1 className="mt-2 font-display text-3xl font-bold text-[var(--text-primary)]">
           Candidate Governance Comparison
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-          Evaluates 2–3 candidates competing in the same race across identical public-record
-          metrics. Interactive race selector and full comparison matrix will be completed in their
-          dedicated Stage 2 module gate.
+          Evaluates candidates competing in the same race across identical public-record metrics.
         </p>
       </header>
 

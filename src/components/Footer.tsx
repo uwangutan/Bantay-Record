@@ -55,11 +55,11 @@ export function Footer() {
               under RA 10175 Safe Harbor standards.
             </p>
             <a
-              href="mailto:records@bantayrecord.ph?subject=Official%20Response%20%2F%20Record%20Clarification"
+              href="mailto:records@domain.ph?subject=Official%20Response%20%2F%20Record%20Clarification"
               className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs font-medium text-[var(--accent-blue)] transition-colors hover:border-[var(--accent-blue)]"
             >
               <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>records@bantayrecord.ph</span>
+              <span>records@domain.ph</span>
             </a>
           </div>
         </div>

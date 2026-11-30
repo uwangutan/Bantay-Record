@@ -1,5 +1,6 @@
-import { ArrowLeft, CheckCircle2, ExternalLink } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ExternalLink, FilePlus2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
 import { getCandidateBySlug } from '../lib/api';
 import { Link } from '../lib/router';
 import type { ArchivedSource, Candidate } from '../types';
@@ -7,6 +8,7 @@ import type { ArchivedSource, Candidate } from '../types';
 export function CandidateDossierPage({ slug }: { slug: string }) {
   const [data, setData] = useState<{ candidate: Candidate; sources: ArchivedSource[] } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +55,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-8">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-blue)] hover:underline"
@@ -61,6 +63,15 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Back to Ballot Finder</span>
         </Link>
+
+        <button
+          type="button"
+          onClick={() => setSubmissionModalOpen(true)}
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
+        >
+          <FilePlus2 className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
+          <span>Submit Missing Record or Correction</span>
+        </button>
       </div>
 
       <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
@@ -105,6 +116,14 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   <span className="font-medium text-[var(--text-primary)]">
                     {item.status_badge}
                   </span>
+                  {item.community_verified && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-medium text-[var(--status-verified)]">
+                        Community-Submitted &amp; Editor-Verified
+                      </span>
+                    </>
+                  )}
                   {item.suggested_context_tag && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -145,9 +164,9 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             {sources.map((src) => (
               <li
                 key={src.id}
-                className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border-hairline)] pb-2 last:border-b-0"
+                className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-2 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
               >
-                <span className="text-[var(--text-primary)] font-medium">
+                <span className="font-medium text-[var(--text-primary)]">
                   {src.title} ({src.document_type})
                 </span>
                 <span className="flex items-center gap-3 font-mono">
@@ -175,6 +194,13 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           </ul>
         </div>
       </section>
+
+      <CommunitySubmissionModal
+        isOpen={submissionModalOpen}
+        onClose={() => setSubmissionModalOpen(false)}
+        candidates={[candidate]}
+        initialCandidateId={candidate.id}
+      />
     </div>
   );
 }
