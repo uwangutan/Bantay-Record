@@ -1,5 +1,5 @@
-import { AlertCircle, CheckCircle2, Link2, X } from 'lucide-react';
-import React, { useState } from 'react';
+import { AlertCircle, CheckCircle2, Link2, ShieldAlert, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { isValidHttpsUrl, submitCommunityCorrection } from '../lib/api';
 import type { Candidate, DossierSectionType } from '../types';
 
@@ -38,9 +38,31 @@ export function CommunitySubmissionModal({
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setCandidateId(initialCandidateId || candidates[0]?.id || '');
+    setSectionType(initialSection);
+    setTargetClaimTitle(initialClaimTitle);
+    setError(null);
+    setSuccessMsg(null);
+  }, [isOpen, initialCandidateId, initialSection, initialClaimTitle, candidates]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const urlLooksValid = sourceUrl.trim().length > 0 && isValidHttpsUrl(sourceUrl);
+  const trimmedUrl = sourceUrl.trim();
+  const urlLooksValid = trimmedUrl.length > 0 && isValidHttpsUrl(trimmedUrl);
+  const trimmedSummary = summary.trim();
   const remainingChars = 280 - summary.length;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -48,15 +70,15 @@ export function CommunitySubmissionModal({
     setError(null);
     setSuccessMsg(null);
 
-    if (!isValidHttpsUrl(sourceUrl)) {
+    if (!isValidHttpsUrl(trimmedUrl)) {
       setError(
-        'Mandatory URL Gate: Submissions without a valid public https:// primary source URL are rejected to prevent unverified commentary.'
+        'Mandatory URL Gate: Submissions without a valid public https:// primary source URL are blocked to prevent unverified commentary.'
       );
       return;
     }
 
-    if (!summary.trim() || summary.trim().length > 280) {
-      setError('Provide a neutral factual summary under 280 characters.');
+    if (!trimmedSummary || trimmedSummary.length > 280) {
+      setError('Provide a neutral factual summary between 1 and 280 characters.');
       return;
     }
 
@@ -65,18 +87,18 @@ export function CommunitySubmissionModal({
       candidate_id: candidateId || candidates[0]?.id || '',
       section_type: sectionType,
       target_claim_title: targetClaimTitle.trim() || undefined,
-      summary: summary.trim(),
-      source_url: sourceUrl.trim(),
+      summary: trimmedSummary,
+      source_url: trimmedUrl,
     });
     setSubmitting(false);
 
     if (!res.ok) {
-      setError(res.error || 'Submission blocked by validation.');
+      setError(res.error || 'Submission blocked by URL-gate validation.');
       return;
     }
 
     setSuccessMsg(
-      'Queued for Editorial Desk verification and Wayback Machine snapshot archiving.'
+      'Submitted and archived via Wayback Machine. Your note is now queued for human Editorial Desk verification before public display.'
     );
     setSourceUrl('');
     setSummary('');
@@ -85,16 +107,19 @@ export function CommunitySubmissionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="community-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-lg rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)]">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)]">
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>
             <p className="text-xs font-medium text-[var(--text-secondary)]">
-              Anti-Brigading Evidence-Gated Intake
+              Anti-Brigading Evidence-Gated Intake · Zero Star Ratings or Open Comments
             </p>
             <h2
               id="community-modal-title"
@@ -107,13 +132,24 @@ export function CommunitySubmissionModal({
             type="button"
             onClick={onClose}
             aria-label="Close submission modal"
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <div className="mt-4 flex items-start gap-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 text-xs text-[var(--text-secondary)]">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-blue)]" aria-hidden="true" />
+          <p className="leading-relaxed">
+            Every community note requires a verifiable <span className="font-mono text-[var(--text-primary)]">https://</span> public record link and a neutral summary under 280 characters. Approved entries are archived on Wayback Machine and published as{' '}
+            <span className="font-semibold text-[var(--status-verified)]">
+              Community-Submitted &amp; Editor-Verified
+            </span>
+            .
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="comm-candidate"
@@ -125,7 +161,7 @@ export function CommunitySubmissionModal({
               id="comm-candidate"
               value={candidateId}
               onChange={(e) => setCandidateId(e.target.value)}
-              className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
+              className="mt-1.5 w-full min-h-[44px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
             >
               {candidates.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -141,13 +177,13 @@ export function CommunitySubmissionModal({
                 htmlFor="comm-section"
                 className="block text-xs font-semibold text-[var(--text-primary)]"
               >
-                Dossier Category
+                Dossier Section / Category
               </label>
               <select
                 id="comm-section"
                 value={sectionType}
                 onChange={(e) => setSectionType(e.target.value as DossierSectionType)}
-                className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
+                className="mt-1.5 w-full min-h-[44px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
               >
                 {SECTION_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -162,7 +198,7 @@ export function CommunitySubmissionModal({
                 htmlFor="comm-claim"
                 className="block text-xs font-semibold text-[var(--text-primary)]"
               >
-                Specific Record Title (Optional)
+                Specific Claim / Record Title
               </label>
               <input
                 id="comm-claim"
@@ -170,7 +206,7 @@ export function CommunitySubmissionModal({
                 value={targetClaimTitle}
                 onChange={(e) => setTargetClaimTitle(e.target.value)}
                 placeholder="e.g., COA CY 2025 Audit Notice"
-                className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
+                className="mt-1.5 w-full min-h-[44px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
               />
             </div>
           </div>
@@ -178,39 +214,44 @@ export function CommunitySubmissionModal({
           <div>
             <label
               htmlFor="comm-url"
-              className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]"
+              className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-primary)]"
             >
               <span className="inline-flex items-center gap-1.5">
-                <Link2 className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
-                Verifiable Public Primary Source URL (Required)
+                <Link2 className="h-3.5 w-3.5 text-[var(--accent-blue)] shrink-0" aria-hidden="true" />
+                Verifiable Public Primary Source URL (Mandatory)
               </span>
               <span
-                className={`font-mono text-[11px] ${
+                className={`font-mono text-[11px] whitespace-nowrap ${
                   urlLooksValid
                     ? 'text-[var(--status-verified)]'
+                    : trimmedUrl.length > 0
+                    ? 'text-[var(--accent-red)]'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                {urlLooksValid ? 'Valid https:// URL' : 'https:// required'}
+                {urlLooksValid
+                  ? 'Valid https:// URL'
+                  : trimmedUrl.length > 0
+                  ? 'Must start with https://'
+                  : 'https:// required'}
               </span>
             </label>
             <input
               id="comm-url"
               type="url"
-              required
               value={sourceUrl}
               onChange={(e) => setSourceUrl(e.target.value)}
               placeholder="https://www.coa.gov.ph/reports/..."
-              className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
+              className="mt-1.5 w-full min-h-[44px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
             />
           </div>
 
           <div>
             <label
               htmlFor="comm-summary"
-              className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]"
+              className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-primary)]"
             >
-              <span>Neutral Factual Summary (Strict 280-Char Limit)</span>
+              <span>Neutral Factual Summary (280-Char Max)</span>
               <span
                 className={`font-mono text-[11px] tabular-nums ${
                   remainingChars < 25
@@ -223,12 +264,11 @@ export function CommunitySubmissionModal({
             </label>
             <textarea
               id="comm-summary"
-              required
               maxLength={280}
               rows={3}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="State only verifiable facts attributed to the linked record (no commentary or insults)."
+              placeholder="State only verifiable facts directly supported by the primary URL (no opinions or partisan labels)."
               className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-blue)]"
             />
           </div>
@@ -253,18 +293,18 @@ export function CommunitySubmissionModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 border-t border-[var(--border-hairline)] pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-hairline)] pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+              className="min-h-[42px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[40px] rounded-md bg-[var(--accent-blue)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="min-h-[42px] rounded-md bg-[var(--accent-blue)] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Archiving & Queuing...' : 'Submit for Editorial Review'}
             </button>

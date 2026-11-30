@@ -1,32 +1,641 @@
-import { ArrowLeft, CheckCircle2, ExternalLink, FilePlus2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Archive,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  FileCheck2,
+  FilePlus2,
+  Mail,
+  Pin,
+  RotateCcw,
+  Scale,
+  Share2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
 import { getCandidateBySlug } from '../lib/api';
 import { Link } from '../lib/router';
-import type { ArchivedSource, Candidate } from '../types';
+import type {
+  ArchivedSource,
+  Candidate,
+  ChallengerTierRecord,
+  DossierItem,
+  DossierSectionType,
+  DossierStatusBadge,
+} from '../types';
 
-export function CandidateDossierPage({ slug }: { slug: string }) {
-  const [data, setData] = useState<{ candidate: Candidate; sources: ArchivedSource[] } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
+function StatusMarker({ badge }: { badge: DossierStatusBadge }) {
+  const toneClass = (() => {
+    switch (badge) {
+      case 'Completed':
+      case 'Cleared':
+        return 'border-[var(--status-verified)] text-[var(--status-verified)]';
+      case 'COA Flagged':
+      case 'Under Investigation':
+      case 'Unfulfilled':
+        return 'border-[var(--accent-red)] text-[var(--accent-red)]';
+      case 'Stalled':
+        return 'border-[var(--accent-gold)] text-[var(--text-primary)]';
+      case 'In Progress':
+      case 'Candidate-Submitted':
+      default:
+        return 'border-[var(--accent-blue)] text-[var(--accent-blue)]';
+    }
+  })();
+
+  return (
+    <span
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${toneClass}`}
+    >
+      {badge}
+    </span>
+  );
+}
+
+function DossierRecordRow({
+  item,
+  onFlagCorrection,
+}: {
+  item: DossierItem;
+  onFlagCorrection: (section: DossierSectionType, title: string) => void;
+}) {
+  return (
+    <article id={`item-${item.id}`} className="scroll-mt-24 py-5 space-y-3 first:pt-2 last:pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+          <StatusMarker badge={item.status_badge} />
+          {item.community_verified && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-verified)]">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Community-Submitted &amp; Editor-Verified
+              </span>
+            </>
+          )}
+          {item.suggested_context_tag && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Link
+                to="/charter"
+                className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-blue)] hover:border-[var(--accent-blue)]"
+              >
+                Context Tag: {item.suggested_context_tag}
+              </Link>
+            </>
+          )}
+          {item.record_date && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">{item.record_date}</span>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onFlagCorrection(item.section_type, item.title)}
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
+        >
+          <FilePlus2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>Submit Correction</span>
+        </button>
+      </div>
+
+      <h3 className="font-display text-base font-bold text-[var(--text-primary)]">{item.title}</h3>
+
+      {(item.budget_php || item.timeline) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
+          {item.budget_php && (
+            <span>
+              Allocated Budget:{' '}
+              <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                {item.budget_php}
+              </strong>
+            </span>
+          )}
+          {item.timeline && (
+            <span>
+              Timeline:{' '}
+              <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                {item.timeline}
+              </strong>
+            </span>
+          )}
+        </div>
+      )}
+
+      <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        {item.factual_summary}
+      </p>
+
+      {item.context_note && (
+        <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <span className="font-semibold text-[var(--text-primary)]">Context Note: </span>
+          {item.context_note}
+        </div>
+      )}
+
+      {item.official_response && (
+        <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-blue)]">
+              <Scale className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Official Response Channel Filing
+            </span>
+            <span className="font-mono text-[11px] tabular-nums text-[var(--status-verified)]">
+              {item.official_response.verified_within_48h
+                ? `Appended within 48h SLA · ${item.official_response.submitted_at}`
+                : item.official_response.submitted_at}
+            </span>
+          </div>
+          <p className="text-xs font-medium text-[var(--text-primary)]">
+            {item.official_response.submitted_by} — {item.official_response.role_or_counsel}
+          </p>
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            {item.official_response.summary}
+          </p>
+          {(item.official_response.clearance_document_url ||
+            item.official_response.archive_url) && (
+            <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[11px]">
+              {item.official_response.clearance_document_url && (
+                <a
+                  href={item.official_response.clearance_document_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
+                >
+                  <span>Clearance / Filing Document</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+              {item.official_response.archive_url && (
+                <a
+                  href={item.official_response.archive_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+                >
+                  <span>Wayback Snapshot</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+        <a
+          href={item.source_url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-mono text-[var(--accent-blue)] hover:underline"
+        >
+          <span>Primary Source</span>
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+        {item.archive_url && (
+          <a
+            href={item.archive_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-[var(--status-verified)] hover:underline"
+          >
+            <Archive className="h-3 w-3" aria-hidden="true" />
+            <span>Wayback Snapshot</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        )}
+        <a
+          href={`#vault-${item.source_id}`}
+          className="inline-flex items-center gap-1 font-mono text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
+        >
+          <span>Source Vault Citation</span>
+        </a>
+        {item.verified_by && item.verified_at && (
+          <span className="font-mono tabular-nums">
+            Verified by {item.verified_by} · {item.verified_at}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function ChallengerRecordRow({ record }: { record: ChallengerTierRecord }) {
+  const isVerifiedAffiliation = record.verification_status === 'Verified Affiliation';
+  const isBaseline = record.verification_status === 'Public-Record Baseline';
+
+  return (
+    <article className="py-4 space-y-2 first:pt-2 last:pb-2">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
+        <span className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+          {record.category}
+        </span>
+        <span aria-hidden="true">·</span>
+        {isVerifiedAffiliation ? (
+          <span className="inline-flex items-center gap-1 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-verified)]">
+            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Verified Affiliation — {record.verified_affiliation_org}
+          </span>
+        ) : isBaseline ? (
+          <span className="inline-flex items-center gap-1 rounded border border-[var(--accent-blue)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-blue)]">
+            <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Public-Record Baseline
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+            Candidate-Submitted Platform / Bio
+          </span>
+        )}
+      </div>
+
+      <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+        {record.label}
+      </h3>
+      <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        {record.summary}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
+        <a
+          href={record.source_url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
+        >
+          <span>Original Registry</span>
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+        <a
+          href={record.archive_url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+        >
+          <Archive className="h-3 w-3" aria-hidden="true" />
+          <span>Wayback Snapshot</span>
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+      </div>
+    </article>
+  );
+}
+
+function ShareSummaryCardModal({
+  isOpen,
+  onClose,
+  candidate,
+  primarySourceUrl,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  candidate: Candidate;
+  primarySourceUrl: string;
+}) {
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    getCandidateBySlug(slug).then((res) => {
-      if (!active) return;
-      setData(res);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
+    if (!isOpen) return;
+    setCopied(false);
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
     };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const pageUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/candidate/${candidate.slug}`
+      : `https://bantayrecord.ph/candidate/${candidate.slug}`;
+
+  const summaryBlock =
+    candidate.candidate_type === 'incumbent'
+      ? [
+          `BANTAYRECORD — PUBLIC RECORD NUTRITION LABEL`,
+          `${candidate.full_name} (${candidate.ballot_name})`,
+          `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
+          `Promises Completed: ${candidate.summary_metrics.promises_completed}/${candidate.summary_metrics.promises_total}`,
+          `Projects: ${candidate.summary_metrics.projects_completed} completed, ${candidate.summary_metrics.projects_active} active`,
+          `Active COA Audit Flags: ${candidate.summary_metrics.coa_flags_count}`,
+          `Verified by ${candidate.verified_by_desk} — ${candidate.last_verified_at}`,
+          `Dossier: ${pageUrl}`,
+          `Primary Source: ${primarySourceUrl}`,
+        ].join('\n')
+      : [
+          `BANTAYRECORD — 2-TIER CHALLENGER ACCOUNTABILITY`,
+          `${candidate.full_name} (${candidate.ballot_name})`,
+          `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
+          `Tier 1 Public Registries: ${
+            candidate.challenger_records?.filter((r) => r.tier === 1).length ?? 0
+          } verified`,
+          `Verified by ${candidate.verified_by_desk} — ${candidate.last_verified_at}`,
+          `Dossier: ${pageUrl}`,
+          `Primary Source: ${primarySourceUrl}`,
+        ].join('\n');
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(summaryBlock);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="summary-card-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] space-y-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+          <div>
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              Low-Bandwidth Preview for Messenger, Viber &amp; Group Chats
+            </p>
+            <h2
+              id="summary-card-modal-title"
+              className="mt-1 font-display text-lg font-bold text-[var(--text-primary)]"
+            >
+              Shareable Public Record Summary Card
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close summary card modal"
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Rendered Lightweight Civic Card */}
+        <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-5 space-y-3">
+          <div className="grid h-1 w-full grid-cols-3" aria-hidden="true">
+            <div className="bg-[var(--accent-blue)]" />
+            <div className="bg-[var(--accent-gold)]" />
+            <div className="bg-[var(--accent-red)]" />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+            <span className="font-mono font-semibold text-[var(--text-primary)]">
+              BantayRecord · Ballot #{candidate.ballot_number}
+            </span>
+            <span className="font-medium text-[var(--status-verified)]">
+              Verified {candidate.last_verified_at}
+            </span>
+          </div>
+          <div>
+            <p className="font-display text-lg font-bold text-[var(--text-primary)]">
+              {candidate.full_name}
+            </p>
+            <p className="font-mono text-xs text-[var(--text-secondary)]">
+              {candidate.office_sought} · {candidate.party_or_coalition}
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 border-y border-[var(--border-hairline)] py-3 text-xs tabular-nums">
+            {candidate.candidate_type === 'incumbent' ? (
+              <>
+                <div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Promises</p>
+                  <p className="font-mono font-bold text-[var(--text-primary)]">
+                    {candidate.summary_metrics.promises_completed}/
+                    {candidate.summary_metrics.promises_total}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Projects Done</p>
+                  <p className="font-mono font-bold text-[var(--text-primary)]">
+                    {candidate.summary_metrics.projects_completed}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">COA Flags</p>
+                  <p
+                    className={`font-mono font-bold ${
+                      candidate.summary_metrics.coa_flags_count > 0
+                        ? 'text-[var(--accent-red)]'
+                        : 'text-[var(--status-verified)]'
+                    }`}
+                  >
+                    {candidate.summary_metrics.coa_flags_count}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Template</p>
+                  <p className="font-mono font-bold text-[var(--text-primary)]">2-Tier</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Tier 1 Records</p>
+                  <p className="font-mono font-bold text-[var(--text-primary)]">
+                    {candidate.challenger_records?.filter((r) => r.tier === 1).length ?? 0}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">COA Audits</p>
+                  <p className="font-mono font-bold text-[var(--text-secondary)]">N/A</p>
+                </div>
+              </>
+            )}
+          </div>
+          <p className="truncate font-mono text-[11px] text-[var(--accent-blue)]">
+            Source: {primarySourceUrl}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <span className="text-xs text-[var(--text-secondary)]">
+            Includes Editorial Desk timestamp &amp; direct source URL.
+          </span>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[var(--accent-blue)] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Copied for Messenger / Viber</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Copy Summary Card Text</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CandidateDossierPage({ slug }: { slug: string }) {
+  const [data, setData] = useState<{ candidate: Candidate; sources: ArchivedSource[] } | null>(
+    null
+  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
+  const [modalInitialSection, setModalInitialSection] =
+    useState<DossierSectionType>('project');
+  const [modalInitialTitle, setModalInitialTitle] = useState('');
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [promiseStatusFilter, setPromiseStatusFilter] = useState<
+    'all' | 'Completed' | 'In Progress' | 'Stalled' | 'Unfulfilled'
+  >('all');
+  const [projectStatusFilter, setProjectStatusFilter] = useState<
+    'all' | 'Completed' | 'In Progress' | 'Stalled'
+  >('all');
+
+  const loadDossier = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await getCandidateBySlug(slug);
+      setData(res);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to load candidate dossier from database.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [slug]);
+
+  useEffect(() => {
+    setPromiseStatusFilter('all');
+    setProjectStatusFilter('all');
+    loadDossier();
+  }, [loadDossier]);
+
+  const openCorrectionFor = (section: DossierSectionType, title = '') => {
+    setModalInitialSection(section);
+    setModalInitialTitle(title);
+    setSubmissionModalOpen(true);
+  };
+
+  const vaultEntries = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<
+      string,
+      {
+        id: string;
+        title: string;
+        publisher: string;
+        documentType: string;
+        publishedDate: string;
+        originalUrl: string;
+        archiveUrl: string;
+        isPrimaryLive: boolean;
+      }
+    >();
+
+    for (const s of data.sources) {
+      map.set(s.original_url, {
+        id: s.id,
+        title: s.title,
+        publisher: s.publisher,
+        documentType: s.document_type,
+        publishedDate: s.published_date,
+        originalUrl: s.original_url,
+        archiveUrl: s.archive_url,
+        isPrimaryLive: s.is_primary_live,
+      });
+    }
+
+    for (const item of data.candidate.dossier_items) {
+      if (!map.has(item.source_url)) {
+        let host = 'Primary Record';
+        try {
+          host = new URL(item.source_url).hostname;
+        } catch {
+          host = 'Primary Record';
+        }
+        map.set(item.source_url, {
+          id: item.source_id,
+          title: item.title,
+          publisher: host,
+          documentType: 'Archived Citation',
+          publishedDate: item.record_date || item.verified_at || data.candidate.last_verified_at,
+          originalUrl: item.source_url,
+          archiveUrl: item.archive_url || item.source_url,
+          isPrimaryLive: true,
+        });
+      }
+    }
+
+    for (const cr of data.candidate.challenger_records ?? []) {
+      if (!map.has(cr.source_url)) {
+        map.set(cr.source_url, {
+          id: cr.id,
+          title: cr.label,
+          publisher: cr.category,
+          documentType: 'Registry Record',
+          publishedDate: data.candidate.last_verified_at,
+          originalUrl: cr.source_url,
+          archiveUrl: cr.archive_url,
+          isPrimaryLive: true,
+        });
+      }
+    }
+
+    return Array.from(map.values());
+  }, [data]);
 
   if (loading) {
     return (
       <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-sm text-[var(--text-secondary)]">
-        Loading candidate dossier record...
+        Loading standardized candidate dossier...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-col gap-3 rounded-md border border-[var(--accent-red)] bg-[var(--bg-surface)] p-6 text-sm sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-start gap-2.5">
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-red)]"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="font-semibold text-[var(--text-primary)]">
+              Failed to load candidate dossier
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{error}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={loadDossier}
+          className="inline-flex min-h-[40px] items-center gap-1.5 self-start rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-blue)] cursor-pointer sm:self-auto"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Retry</span>
+        </button>
       </div>
     );
   }
@@ -38,161 +647,854 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           Candidate Dossier Not Found
         </h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          No published record matches the slug <span className="font-mono">{slug}</span>.
+          No published record matches <span className="font-mono">{slug}</span>.
         </p>
         <Link
           to="/"
           className="mt-4 inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-blue)]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Return to Ballot Finder</span>
         </Link>
       </div>
     );
   }
 
-  const { candidate, sources } = data;
+  const { candidate } = data;
+  const isChallenger = candidate.candidate_type === 'challenger';
+
+  const promises = candidate.dossier_items.filter((i) => i.section_type === 'promise');
+  const projects = candidate.dossier_items.filter((i) => i.section_type === 'project');
+  const audits = candidate.dossier_items.filter((i) => i.section_type === 'audit_controversy');
+  const challengerItems = candidate.dossier_items.filter(
+    (i) => i.section_type === 'challenger_record'
+  );
+
+  const completedPromises = promises.filter((i) => i.status_badge === 'Completed');
+  const inProgressPromises = promises.filter((i) => i.status_badge === 'In Progress');
+  const stalledPromises = promises.filter((i) => i.status_badge === 'Stalled');
+  const unfulfilledPromises = promises.filter((i) => i.status_badge === 'Unfulfilled');
+  const filteredPromises =
+    promiseStatusFilter === 'all'
+      ? promises
+      : promises.filter((i) => i.status_badge === promiseStatusFilter);
+
+  const completedProjects = projects.filter((i) => i.status_badge === 'Completed');
+  const activeProjects = projects.filter((i) => i.status_badge === 'In Progress');
+  const stalledProjects = projects.filter((i) => i.status_badge === 'Stalled');
+  const filteredProjects =
+    projectStatusFilter === 'all'
+      ? projects
+      : projects.filter((i) => i.status_badge === projectStatusFilter);
+
+  const tier1Records = (candidate.challenger_records ?? []).filter((r) => r.tier === 1);
+  const tier2Records = (candidate.challenger_records ?? []).filter((r) => r.tier === 2);
+
+  const jurisdictionText =
+    candidate.scope === 'national'
+      ? 'National Ballot'
+      : [candidate.city_municipality, candidate.congressional_district, candidate.province]
+          .filter(Boolean)
+          .join(' · ');
+
+  const primaryVaultUrl =
+    vaultEntries[0]?.originalUrl || 'https://comelec.gov.ph/elections/2028';
 
   return (
     <div className="space-y-8">
+      {/* Top Action & Breadcrumb Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-blue)] hover:underline"
+          className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Ballot Finder</span>
+          <span>Back to Barangay-to-Ballot Finder</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setSubmissionModalOpen(true)}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
-        >
-          <FilePlus2 className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
-          <span>Submit Missing Record or Correction</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/compare"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)]"
+          >
+            <span>Compare Seat</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setShareModalOpen(true)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
+          >
+            <Share2 className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
+            <span>Generate Summary Card</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              openCorrectionFor(isChallenger ? 'challenger_record' : 'project', '')
+            }
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-[var(--accent-blue)] px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 cursor-pointer"
+          >
+            <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Submit Missing Record or Correction</span>
+          </button>
+        </div>
       </div>
 
-      <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
-          <span className="font-mono tabular-nums text-[var(--text-primary)]">
+      {/* Standardized Politician Identity & Nutrition Label Header */}
+      <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+          <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
             Ballot #{candidate.ballot_number}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{candidate.office_sought}</span>
+          <span className="font-medium text-[var(--text-primary)]">{candidate.office_sought}</span>
+          <span aria-hidden="true">·</span>
+          <span>{jurisdictionText}</span>
           <span aria-hidden="true">·</span>
           <span>{candidate.party_or_coalition}</span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1 font-medium text-[var(--status-verified)]">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Verified by {candidate.verified_by_desk} — {candidate.last_verified_at}
-          </span>
+          {candidate.is_active_campaign_pinned && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
+                <Pin className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
+                Active Campaign Pin
+              </span>
+            </>
+          )}
         </div>
 
-        <h1 className="mt-3 font-display text-3xl font-bold text-[var(--text-primary)]">
-          {candidate.full_name}
-        </h1>
-        <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-          {candidate.ballot_name} · Template:{' '}
-          {candidate.candidate_type === 'challenger'
-            ? '2-Tier Challenger Accountability'
-            : '4-Section Incumbent Dossier'}
-        </p>
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+              {candidate.full_name}
+            </h1>
+            <p className="mt-1.5 font-mono text-xs text-[var(--text-secondary)]">
+              {candidate.ballot_name} ·{' '}
+              {isChallenger
+                ? '2-Tier Challenger Accountability Template'
+                : '4-Section Standardized Incumbent Dossier'}
+            </p>
+          </div>
 
-        <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
-          <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            Published Dossier Records ({candidate.dossier_items.length})
-          </h2>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Only records passing the Editorial Publish Lock (editorial_status = published) are
-            included below.
-          </p>
-
-          <div className="mt-4 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
-            {candidate.dossier_items.map((item) => (
-              <article key={item.id} className="py-4 space-y-2">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
-                  <span className="font-medium text-[var(--text-primary)]">
-                    {item.status_badge}
-                  </span>
-                  {item.community_verified && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-medium text-[var(--status-verified)]">
-                        Community-Submitted &amp; Editor-Verified
-                      </span>
-                    </>
-                  )}
-                  {item.suggested_context_tag && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-[var(--accent-blue)]">
-                        Context: {item.suggested_context_tag}
-                      </span>
-                    </>
-                  )}
-                  {item.record_date && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">{item.record_date}</span>
-                    </>
-                  )}
-                </div>
-                <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
-                  {item.title}
-                </h3>
-                <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {item.factual_summary}
-                </p>
-                {item.context_note && (
-                  <p className="max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
-                    <span className="font-semibold text-[var(--text-primary)]">Context Note: </span>
-                    {item.context_note}
-                  </p>
-                )}
-              </article>
-            ))}
+          <div className="inline-flex items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--status-verified)] whitespace-nowrap self-start md:self-auto">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Verified by Editorial Desk — {candidate.last_verified_at}
+            </span>
           </div>
         </div>
 
-        <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
-          <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            Primary Source Vault ({sources.length} Archived Citations)
-          </h2>
-          <ul className="mt-3 space-y-2 text-xs">
-            {sources.map((src) => (
-              <li
-                key={src.id}
-                className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-2 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <span className="font-medium text-[var(--text-primary)]">
-                  {src.title} ({src.document_type})
-                </span>
-                <span className="flex items-center gap-3 font-mono">
+        {/* 4-Column Nutrition Label Summary Strip */}
+        <div className="grid grid-cols-1 gap-6 border-t border-[var(--border-hairline)] pt-5 sm:grid-cols-2 lg:grid-cols-4">
+          {!isChallenger ? (
+            <>
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                  01. Promises Completed
+                </p>
+                <p className="font-display text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                  {completedPromises.length} completed · {promises.length} documented
+                </p>
+                {candidate.summary_metrics.promises_total > promises.length && (
+                  <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    Term ledger total: {candidate.summary_metrics.promises_completed}/
+                    {candidate.summary_metrics.promises_total} tracked
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-semibold">
                   <a
-                    href={src.original_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
+                    href="#section-promises"
+                    onClick={() => setPromiseStatusFilter('Completed')}
+                    className="text-[var(--status-verified)] hover:underline"
                   >
-                    <span>Original</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    Completed ({completedPromises.length}) &rarr;
                   </a>
                   <a
-                    href={src.archive_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+                    href="#section-promises"
+                    onClick={() => setPromiseStatusFilter('all')}
+                    className="text-[var(--accent-blue)] hover:underline"
                   >
-                    <span>Wayback Snapshot</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    All records ({promises.length}) &rarr;
                   </a>
-                </span>
-              </li>
-            ))}
-          </ul>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                  02. Active &amp; Completed Projects
+                </p>
+                <p className="font-display text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                  {completedProjects.length} completed · {activeProjects.length} active
+                </p>
+                {candidate.summary_metrics.projects_completed +
+                  candidate.summary_metrics.projects_active >
+                  projects.length && (
+                  <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    Term ledger total: {candidate.summary_metrics.projects_completed} done ·{' '}
+                    {candidate.summary_metrics.projects_active} active
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-semibold">
+                  <a
+                    href="#section-projects"
+                    onClick={() => setProjectStatusFilter('Completed')}
+                    className="text-[var(--status-verified)] hover:underline"
+                  >
+                    Completed ({completedProjects.length}) &rarr;
+                  </a>
+                  <a
+                    href="#section-projects"
+                    onClick={() => setProjectStatusFilter('In Progress')}
+                    className="text-[var(--accent-blue)] hover:underline"
+                  >
+                    Active ({activeProjects.length}) &rarr;
+                  </a>
+                  <a
+                    href="#section-projects"
+                    onClick={() => setProjectStatusFilter('all')}
+                    className="text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
+                  >
+                    All ({projects.length}) &rarr;
+                  </a>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                  03. COA Audits &amp; Legal
+                </p>
+                <p
+                  className={`font-display text-lg font-bold tabular-nums ${
+                    candidate.summary_metrics.coa_flags_count > 0
+                      ? 'text-[var(--accent-red)]'
+                      : 'text-[var(--status-verified)]'
+                  }`}
+                >
+                  {candidate.summary_metrics.coa_flags_count}{' '}
+                  {candidate.summary_metrics.coa_flags_count === 1
+                    ? 'Active COA Flag'
+                    : 'Active COA Flags'}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  {audits.length} verified audit/clearance{' '}
+                  {audits.length === 1 ? 'record' : 'records'}
+                </p>
+                <div className="pt-0.5 text-xs font-semibold">
+                  <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
+                    Inspect audit &amp; clearances ({audits.length}) &rarr;
+                  </a>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                  04. Primary Source Vault
+                </p>
+                <p className="font-display text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                  {vaultEntries.length}{' '}
+                  {vaultEntries.length === 1 ? 'Archived Citation' : 'Archived Citations'}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Direct Original + Wayback links
+                </p>
+                <div className="pt-0.5 text-xs font-semibold">
+                  <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+                    Open Primary Source Vault &rarr;
+                  </a>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <p className="text-xs text-[var(--text-secondary)]">Evaluation Standard</p>
+                <p className="mt-1 font-display text-lg font-bold text-[var(--text-primary)]">
+                  2-Tier Fairness
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Separates registries from bio
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-secondary)]">Tier 1 Public Registries</p>
+                <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--accent-blue)]">
+                  {tier1Records.length}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  COMELEC / SEC / PRC / IBP
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-secondary)]">Tier 2 Verified Org</p>
+                <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--status-verified)]">
+                  {
+                    tier2Records.filter(
+                      (r) => r.verification_status === 'Verified Affiliation'
+                    ).length
+                  }
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Institutional domain confirmed
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-secondary)]">Primary Citations</p>
+                <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {vaultEntries.length}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Original + Wayback snapshots
+                </p>
+              </div>
+            </>
+          )}
         </div>
+
+        {/* Section Jump Navigation */}
+        <nav
+          aria-label="Dossier sections"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs font-semibold"
+        >
+          {!isChallenger ? (
+            <>
+              <a href="#section-promises" className="text-[var(--accent-blue)] hover:underline">
+                01. Promises &amp; Legislative ({promises.length})
+              </a>
+              <a href="#section-projects" className="text-[var(--accent-blue)] hover:underline">
+                02. Active &amp; Completed Projects ({projects.length})
+              </a>
+              <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
+                03. Audits &amp; Legal Records ({audits.length})
+              </a>
+              <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+                04. Primary Source Vault ({vaultEntries.length})
+              </a>
+            </>
+          ) : (
+            <>
+              <a href="#tier-1-baseline" className="text-[var(--accent-blue)] hover:underline">
+                Tier 1. Public-Record Baseline ({tier1Records.length})
+              </a>
+              <a href="#tier-2-platform" className="text-[var(--accent-blue)] hover:underline">
+                Tier 2. Candidate Platform &amp; Affiliations (
+                {tier2Records.length + challengerItems.length})
+              </a>
+              <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
+                03. Legal &amp; Audit Checks ({audits.length})
+              </a>
+              <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+                04. Primary Source Vault ({vaultEntries.length})
+              </a>
+            </>
+          )}
+        </nav>
+      </section>
+
+      {/* BRANCH A: 4-SECTION INCUMBENT DOSSIER */}
+      {!isChallenger ? (
+        <div className="space-y-8">
+          <section
+            id="section-promises"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
+          >
+            <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  01. Campaign Promises &amp; Legislative Track Record
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Verified pledges &amp; bills linked directly to primary legislative/LGU citations
+                  and neutral Context Notes.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filter promises by completion status"
+                className="flex flex-wrap items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-1 self-start lg:self-auto"
+              >
+                {(
+                  [
+                    { key: 'all', label: `All (${promises.length})` },
+                    { key: 'Completed', label: `Completed (${completedPromises.length})` },
+                    { key: 'In Progress', label: `In Progress (${inProgressPromises.length})` },
+                    { key: 'Stalled', label: `Stalled (${stalledPromises.length})` },
+                    { key: 'Unfulfilled', label: `Unfulfilled (${unfulfilledPromises.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-pressed={promiseStatusFilter === tab.key}
+                    onClick={() => setPromiseStatusFilter(tab.key)}
+                    className={`min-h-[34px] rounded px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      promiseStatusFilter === tab.key
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {promises.length > 0 && (
+              <div className="border-b border-[var(--border-hairline)] pb-4 space-y-2">
+                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  Direct Links to Documented Promises &amp; Bills ({promises.length})
+                </p>
+                <ul className="space-y-1.5 text-xs">
+                  {promises.map((p) => (
+                    <li
+                      key={`idx-${p.id}`}
+                      className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <a
+                        href={`#item-${p.id}`}
+                        className="font-medium text-[var(--accent-blue)] hover:underline"
+                      >
+                        {p.title} ({p.status_badge}) &rarr;
+                      </a>
+                      <span className="flex flex-wrap items-center gap-3 font-mono text-[11px] shrink-0">
+                        <a
+                          href={p.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--accent-blue)] hover:underline"
+                        >
+                          Primary Source
+                        </a>
+                        {p.archive_url && (
+                          <a
+                            href={p.archive_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[var(--status-verified)] hover:underline"
+                          >
+                            Wayback Snapshot
+                          </a>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {filteredPromises.length === 0 ? (
+              <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-xs text-[var(--text-secondary)] space-y-3">
+                <p>
+                  {promises.length === 0
+                    ? 'No itemized promise or legislative records have been published in Section 01 yet.'
+                    : `No itemized records match the "${promiseStatusFilter}" filter (${promises.length} itemized record${
+                        promises.length === 1 ? '' : 's'
+                      } in Section 01).`}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 font-semibold">
+                  {promiseStatusFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setPromiseStatusFilter('all')}
+                      className="text-[var(--accent-blue)] hover:underline cursor-pointer"
+                    >
+                      Show All Documented Promises ({promises.length})
+                    </button>
+                  )}
+                  <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+                    Jump to Primary Source Vault ({vaultEntries.length})
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => openCorrectionFor('promise', 'Completed Promise / Bill Citation')}
+                    className="text-[var(--status-verified)] hover:underline cursor-pointer"
+                  >
+                    + Submit Cited Promise Record
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {filteredPromises.map((item) => (
+                  <DossierRecordRow
+                    key={item.id}
+                    item={item}
+                    onFlagCorrection={openCorrectionFor}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section
+            id="section-projects"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
+          >
+            <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  02. Active &amp; Completed Projects
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Allocated budgets, timelines &amp; implementation milestones with direct procurement
+                  and LGU Transparency Seal links.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filter projects by implementation status"
+                className="flex flex-wrap items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-1 self-start lg:self-auto"
+              >
+                {(
+                  [
+                    { key: 'all', label: `All (${projects.length})` },
+                    { key: 'Completed', label: `Completed (${completedProjects.length})` },
+                    { key: 'In Progress', label: `Active (${activeProjects.length})` },
+                    { key: 'Stalled', label: `Stalled (${stalledProjects.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-pressed={projectStatusFilter === tab.key}
+                    onClick={() => setProjectStatusFilter(tab.key)}
+                    className={`min-h-[34px] rounded px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      projectStatusFilter === tab.key
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {projects.length > 0 && (
+              <div className="border-b border-[var(--border-hairline)] pb-4 space-y-2">
+                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  Direct Links to Verified Projects ({projects.length})
+                </p>
+                <ul className="space-y-1.5 text-xs">
+                  {projects.map((proj) => (
+                    <li
+                      key={`idx-${proj.id}`}
+                      className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <a
+                        href={`#item-${proj.id}`}
+                        className="font-medium text-[var(--accent-blue)] hover:underline"
+                      >
+                        {proj.title} ({proj.status_badge}
+                        {proj.budget_php ? ` · ${proj.budget_php}` : ''}) &rarr;
+                      </a>
+                      <span className="flex flex-wrap items-center gap-3 font-mono text-[11px] shrink-0">
+                        <a
+                          href={proj.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--accent-blue)] hover:underline"
+                        >
+                          Primary Source
+                        </a>
+                        {proj.archive_url && (
+                          <a
+                            href={proj.archive_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[var(--status-verified)] hover:underline"
+                          >
+                            Wayback Snapshot
+                          </a>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {filteredProjects.length === 0 ? (
+              <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-xs text-[var(--text-secondary)] space-y-3">
+                <p>
+                  {projects.length === 0
+                    ? 'No itemized infrastructure or LGU project records have been published in Section 02 yet.'
+                    : `No itemized projects match the "${projectStatusFilter}" filter (${projects.length} itemized project${
+                        projects.length === 1 ? '' : 's'
+                      } in Section 02).`}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 font-semibold">
+                  {projectStatusFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setProjectStatusFilter('all')}
+                      className="text-[var(--accent-blue)] hover:underline cursor-pointer"
+                    >
+                      Show All Documented Projects ({projects.length})
+                    </button>
+                  )}
+                  <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+                    Jump to Primary Source Vault ({vaultEntries.length})
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => openCorrectionFor('project', 'Verified LGU / Public Project')}
+                    className="text-[var(--status-verified)] hover:underline cursor-pointer"
+                  >
+                    + Submit Cited Project Record
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {filteredProjects.map((item) => (
+                  <DossierRecordRow
+                    key={item.id}
+                    item={item}
+                    onFlagCorrection={openCorrectionFor}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section
+            id="section-audits"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
+          >
+            <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  03. Controversies, Audits &amp; Legal Records
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Strictly attributed COA audit findings, Ombudsman/court resolutions &amp; Right of
+                  Reply (RA 10175 Safe Harbor)
+                </p>
+              </div>
+              <a
+                href={`mailto:records@domain.ph?subject=${encodeURIComponent(
+                  `Official Response / Clearance — ${candidate.full_name}`
+                )}`}
+                className="inline-flex min-h-[36px] items-center gap-1.5 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)] sm:self-auto"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Right of Reply: records@domain.ph</span>
+              </a>
+            </div>
+
+            {audits.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                No published COA audit flags or Ombudsman/court controversies recorded for this
+                official.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {audits.map((item) => (
+                  <DossierRecordRow
+                    key={item.id}
+                    item={item}
+                    onFlagCorrection={openCorrectionFor}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        /* BRANCH B: 2-TIER CHALLENGER ACCOUNTABILITY TEMPLATE */
+        <div className="space-y-8">
+          <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">
+              Why This Profile Uses the 2-Tier Challenger Accountability Template:{' '}
+            </span>
+            First-time challengers lack prior COA audit reports or legislative voting logs. To
+            prevent incumbent–challenger asymmetry without endorsing unverified claims, BantayRecord
+            strictly separates editor-compiled public registries (Tier 1) from self-submitted
+            platforms and verified institutional affiliations (Tier 2).
+          </div>
+
+          <section
+            id="tier-1-baseline"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6"
+          >
+            <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                Tier 1. Public-Record Baseline (Editor-Compiled)
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">
+                COMELEC COC · SEC/DTI Registries · PRC/IBP Licenses · Public Court Checks
+              </span>
+            </div>
+            {tier1Records.length === 0 ? (
+              <p className="pt-4 text-xs text-[var(--text-secondary)]">
+                Tier 1 public registry entries are currently under editorial verification.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {tier1Records.map((rec) => (
+                  <ChallengerRecordRow key={rec.id} record={rec} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section
+            id="tier-2-platform"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
+          >
+            <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  Tier 2. Candidate-Submitted Platform &amp; Credential Verification
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Self-submitted pledges are explicitly labeled; organizational roles earn a{' '}
+                  <span className="font-semibold text-[var(--status-verified)]">
+                    Verified Affiliation
+                  </span>{' '}
+                  badge only upon institutional domain email or registry confirmation.
+                </p>
+              </div>
+              <a
+                href={`mailto:records@domain.ph?subject=${encodeURIComponent(
+                  `Challenger Tier 2 Platform / Affiliation — ${candidate.full_name}`
+                )}`}
+                className="inline-flex min-h-[36px] items-center gap-1.5 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)] sm:self-auto"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Verify via records@domain.ph</span>
+              </a>
+            </div>
+
+            {tier2Records.length === 0 && challengerItems.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                No Tier 2 platform or affiliation filings submitted yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {tier2Records.map((rec) => (
+                  <ChallengerRecordRow key={rec.id} record={rec} />
+                ))}
+                {challengerItems.map((item) => (
+                  <DossierRecordRow
+                    key={item.id}
+                    item={item}
+                    onFlagCorrection={openCorrectionFor}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section
+            id="section-audits"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6"
+          >
+            <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                03. Public Court &amp; Administrative Clearance Records
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Applicable only to public administrative or court filings
+              </span>
+            </div>
+            {audits.length === 0 ? (
+              <p className="pt-4 text-xs text-[var(--text-secondary)]">
+                No prior public office COA audits apply; see Tier 1 public court and COMELEC COC
+                baseline disclosures above.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {audits.map((item) => (
+                  <DossierRecordRow
+                    key={item.id}
+                    item={item}
+                    onFlagCorrection={openCorrectionFor}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* 04. PRIMARY SOURCE VAULT (DUAL ORIGINAL + WAYBACK ARCHIVE LINKS) */}
+      <section
+        id="section-vault"
+        className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
+      >
+        <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+              04. Primary Source Vault (Zero Link Rot)
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Every citation stores both the original government/news URL and a permanent Internet
+              Archive Wayback Machine snapshot.
+            </p>
+          </div>
+          <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+            {vaultEntries.length} archived {vaultEntries.length === 1 ? 'citation' : 'citations'}
+          </span>
+        </div>
+
+        <ul className="divide-y divide-[var(--border-hairline)]">
+          {vaultEntries.map((src) => (
+            <li
+              id={`vault-${src.id}`}
+              key={src.id}
+              className="scroll-mt-24 flex flex-col gap-3 py-3.5 first:pt-1 last:pb-1 lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
+                  <span className="font-mono font-semibold text-[var(--text-primary)]">
+                    {src.documentType}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{src.publisher}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">{src.publishedDate}</span>
+                  {!src.isPrimaryLive && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-semibold text-[var(--accent-gold)]">
+                        Primary URL offline — Archived Wayback Snapshot active
+                      </span>
+                    </>
+                  )}
+                </div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">{src.title}</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 font-mono text-xs shrink-0">
+                <a
+                  href={src.originalUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)]"
+                >
+                  <FileCheck2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Original URL</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+                <a
+                  href={src.archiveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-3 py-1.5 font-semibold text-[var(--status-verified)] whitespace-nowrap hover:opacity-85"
+                >
+                  <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Wayback Snapshot</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <CommunitySubmissionModal
@@ -200,6 +1502,15 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
         onClose={() => setSubmissionModalOpen(false)}
         candidates={[candidate]}
         initialCandidateId={candidate.id}
+        initialSection={modalInitialSection}
+        initialClaimTitle={modalInitialTitle}
+      />
+
+      <ShareSummaryCardModal
+        isOpen={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        candidate={candidate}
+        primarySourceUrl={primaryVaultUrl}
       />
     </div>
   );
