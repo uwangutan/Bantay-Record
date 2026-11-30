@@ -1,0 +1,6 @@
+{
+  "name": "BantayRecord",
+  "description": "Non-partisan Philippine civic intelligence platform aggregating scattered public records, legislative actions, COA audit reports, and campaign commitments into standardized, citation-backed politician dossiers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
