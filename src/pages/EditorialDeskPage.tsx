@@ -2,11 +2,13 @@ import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   AlertCircle,
   CheckCircle2,
+  Code2,
   ExternalLink,
   History,
   Lock,
   LogOut,
   Pencil,
+  Scale,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  attachOfficialResponse,
   decideCommunitySubmission,
   deleteDossierItem,
   editDossierItem,
@@ -124,6 +127,27 @@ export function EditorialDeskPage() {
   >({});
 
   const [editingPublishedId, setEditingPublishedId] = useState<string | null>(null);
+  const [expandedDraftJsonId, setExpandedDraftJsonId] = useState<string | null>(null);
+  const [submissionFilter, setSubmissionFilter] = useState<'pending' | 'all'>('pending');
+  const [submissionNotes, setSubmissionNotes] = useState<Record<string, string>>({});
+  const [publishedCandidateFilter, setPublishedCandidateFilter] = useState<string>('all');
+  const [officialResponseItemId, setOfficialResponseItemId] = useState<string | null>(null);
+  const [officialResponseForm, setOfficialResponseForm] = useState<{
+    submitted_by: string;
+    role_or_counsel: string;
+    summary: string;
+    clearance_document_url: string;
+    verified_within_48h: boolean;
+    status_badge: string;
+  }>({
+    submitted_by: '',
+    role_or_counsel: '',
+    summary: '',
+    clearance_document_url: '',
+    verified_within_48h: true,
+    status_badge: '',
+  });
+  const [savingResponse, setSavingResponse] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
@@ -407,7 +431,8 @@ export function EditorialDeskPage() {
     setActionErr(null);
     setActionMsg(null);
     try {
-      await decideCommunitySubmission(idToken, submissionId, decision);
+      const note = submissionNotes[submissionId]?.trim() || undefined;
+      await decideCommunitySubmission(idToken, submissionId, decision, note);
       setActionMsg(
         decision === 'approve'
           ? `Community submission verified, archived, and merged under Editor ID #${editorProfile.id}.`
@@ -419,7 +444,75 @@ export function EditorialDeskPage() {
     }
   };
 
+  const openOfficialResponsePanel = (item: QueueItemWithCandidate) => {
+    if (officialResponseItemId === item.id) {
+      setOfficialResponseItemId(null);
+      return;
+    }
+    setEditingPublishedId(null);
+    setOfficialResponseItemId(item.id);
+    setOfficialResponseForm({
+      submitted_by: item.official_response?.submitted_by ?? '',
+      role_or_counsel: item.official_response?.role_or_counsel ?? '',
+      summary: item.official_response?.summary ?? '',
+      clearance_document_url: item.official_response?.clearance_document_url ?? '',
+      verified_within_48h: item.official_response?.verified_within_48h ?? true,
+      status_badge: '',
+    });
+  };
+
+  const handleSaveOfficialResponse = async (e: React.FormEvent, itemId: string) => {
+    e.preventDefault();
+    if (!idToken || !editorProfile) return;
+    setSavingResponse(true);
+    setActionErr(null);
+    setActionMsg(null);
+    try {
+      const res = await attachOfficialResponse(idToken, itemId, {
+        submitted_by: officialResponseForm.submitted_by,
+        role_or_counsel: officialResponseForm.role_or_counsel,
+        summary: officialResponseForm.summary,
+        clearance_document_url: officialResponseForm.clearance_document_url.trim() || undefined,
+        verified_within_48h: officialResponseForm.verified_within_48h,
+        status_badge: officialResponseForm.status_badge
+          ? (officialResponseForm.status_badge as DossierStatusBadge)
+          : undefined,
+      });
+      setOfficialResponseItemId(null);
+      setItemEdits((prev) => ({
+        ...prev,
+        [itemId]: {
+          title: res.item.title,
+          factual_summary: res.item.factual_summary,
+          status_badge: res.item.status_badge,
+          suggested_context_tag: res.item.suggested_context_tag ?? '',
+          context_note: res.item.context_note ?? '',
+        },
+      }));
+      setActionMsg(
+        `Official Response statement attached to dossier record and logged under Editor ID #${editorProfile.id}.`
+      );
+      await loadDeskData(idToken, editorProfile);
+    } catch (err: unknown) {
+      setActionErr(
+        err instanceof Error ? err.message : 'Failed to append Official Response statement.'
+      );
+    } finally {
+      setSavingResponse(false);
+    }
+  };
+
   const pendingSubmissions = submissions.filter((s) => s.status === 'pending_review');
+  const displayedSubmissions =
+    submissionFilter === 'pending' ? pendingSubmissions : submissions;
+  const filteredPublishedItems =
+    publishedCandidateFilter === 'all'
+      ? publishedItems
+      : publishedItems.filter((i) => i.candidate_id === publishedCandidateFilter);
+
+  const scrollToDeskSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div className="space-y-8">
@@ -529,6 +622,82 @@ export function EditorialDeskPage() {
               <span>{actionErr}</span>
             </div>
           )}
+
+          {/* Editorial Queue Status Strip & Section Navigation */}
+          <section className="space-y-3">
+            <dl className="grid grid-cols-2 divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="p-4">
+                <dt className="text-xs font-medium text-[var(--text-secondary)]">
+                  AI Drafts Pending
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--accent-blue)]">
+                  {drafts.length}
+                </dd>
+              </div>
+              <div className="p-4">
+                <dt className="text-xs font-medium text-[var(--text-secondary)]">
+                  Community URL Queue
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {pendingSubmissions.length}
+                </dd>
+              </div>
+              <div className="p-4">
+                <dt className="text-xs font-medium text-[var(--text-secondary)]">
+                  Published Records
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--status-verified)]">
+                  {publishedItems.length}
+                </dd>
+              </div>
+              <div className="p-4">
+                <dt className="text-xs font-medium text-[var(--text-secondary)]">
+                  Accountability Log
+                </dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {auditLogs.length}
+                </dd>
+              </div>
+            </dl>
+
+            <nav aria-label="Editorial Desk sections" className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => scrollToDeskSection('desk-extractor')}
+                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
+              >
+                AI Extractor
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToDeskSection('desk-drafts')}
+                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
+              >
+                AI Draft Queue ({drafts.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToDeskSection('desk-community')}
+                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
+              >
+                Community URLs ({pendingSubmissions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToDeskSection('desk-published')}
+                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
+              >
+                Published &amp; Official Responses
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToDeskSection('desk-audit-log')}
+                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
+              >
+                Audit Log
+              </button>
+            </nav>
+          </section>
 
           {/* Standardized Editor Name / Pen Name Attribution Form */}
           <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
@@ -789,7 +958,10 @@ export function EditorialDeskPage() {
           )}
 
           {/* Gemini Structured Extraction Workbench */}
-          <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
+          <section
+            id="desk-extractor"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4"
+          >
             <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
@@ -930,19 +1102,20 @@ export function EditorialDeskPage() {
           </section>
 
           {/* Pending AI-Extracted Drafts */}
-          <section className="space-y-3">
+          <section id="desk-drafts" className="scroll-mt-24 space-y-3">
             <div className="flex items-baseline justify-between">
               <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                 Pending AI-Extracted Drafts ({drafts.length})
               </h2>
               <span className="text-xs text-[var(--text-secondary)]">
-                Editor Review &amp; RA 10175 Check
+                Inspect AI JSON, Verify Primary Source &amp; Enforce RA 10175
               </span>
             </div>
 
             {drafts.length === 0 ? (
               <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-xs text-[var(--text-secondary)]">
-                No pending drafts in the queue.
+                No pending drafts in the queue. Run the AI Structured Record Extractor above to
+                stage new draft items.
               </div>
             ) : (
               <div className="space-y-4">
@@ -954,6 +1127,7 @@ export function EditorialDeskPage() {
                     suggested_context_tag: item.suggested_context_tag ?? '',
                     context_note: item.context_note ?? '',
                   };
+                  const jsonOpen = expandedDraftJsonId === item.id;
 
                   return (
                     <article
@@ -976,7 +1150,15 @@ export function EditorialDeskPage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-3 font-mono">
+                        <div className="flex flex-wrap items-center gap-3 font-mono">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedDraftJsonId(jsonOpen ? null : item.id)}
+                            className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-blue)] cursor-pointer"
+                          >
+                            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{jsonOpen ? 'Hide AI JSON' : 'Inspect AI JSON'}</span>
+                          </button>
                           <a
                             href={item.source_url}
                             target="_blank"
@@ -999,6 +1181,28 @@ export function EditorialDeskPage() {
                           )}
                         </div>
                       </div>
+
+                      {jsonOpen && (
+                        <pre className="max-h-60 overflow-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
+                          {JSON.stringify(
+                            {
+                              id: item.id,
+                              candidate_id: item.candidate_id,
+                              section_type: item.section_type,
+                              title: item.title,
+                              factual_summary: item.factual_summary,
+                              status_badge: item.status_badge,
+                              suggested_context_tag: item.suggested_context_tag,
+                              context_note: item.context_note,
+                              source_url: item.source_url,
+                              archive_url: item.archive_url ?? null,
+                              editorial_status: item.editorial_status,
+                            },
+                            null,
+                            2
+                          )}
+                        </pre>
+                      )}
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="sm:col-span-2">
@@ -1128,131 +1332,215 @@ export function EditorialDeskPage() {
           </section>
 
           {/* URL-Gated Community Submissions Queue */}
-          <section className="space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-                URL-Gated Community Submissions ({pendingSubmissions.length} Pending)
-              </h2>
-              <span className="text-xs text-[var(--text-secondary)]">
-                Anti-Brigading Verification Queue
-              </span>
+          <section id="desk-community" className="scroll-mt-24 space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  URL-Gated Community Submissions ({pendingSubmissions.length} Pending)
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Anti-Brigading Verification Queue · Verified submissions merge directly into live
+                  dossiers with Wayback Snapshot
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSubmissionFilter('pending')}
+                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    submissionFilter === 'pending'
+                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  Pending ({pendingSubmissions.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionFilter('all')}
+                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    submissionFilter === 'all'
+                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  All ({submissions.length})
+                </button>
+              </div>
             </div>
 
             <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              {submissions.map((sub) => (
-                <div key={sub.id} className="p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {sub.candidate_name}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono">{sub.section_type}</span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={`font-mono font-semibold ${
-                          sub.status === 'approved'
-                            ? 'text-[var(--status-verified)]'
-                            : sub.status === 'rejected'
-                              ? 'text-[var(--accent-red)]'
-                              : 'text-[var(--accent-blue)]'
-                        }`}
-                      >
-                        {sub.status}
+              {displayedSubmissions.length === 0 ? (
+                <div className="p-6 text-xs text-[var(--text-secondary)]">
+                  No community submissions in this view.
+                </div>
+              ) : (
+                displayedSubmissions.map((sub) => (
+                  <div key={sub.id} className="p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {sub.candidate_name}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono">{sub.section_type}</span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={`font-mono font-semibold ${
+                            sub.status === 'approved'
+                              ? 'text-[var(--status-verified)]'
+                              : sub.status === 'rejected'
+                                ? 'text-[var(--accent-red)]'
+                                : 'text-[var(--accent-blue)]'
+                          }`}
+                        >
+                          {sub.status}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] tabular-nums">
+                        {sub.submitted_at.slice(0, 10)}
                       </span>
                     </div>
-                    <span className="font-mono text-[11px] tabular-nums">
-                      {sub.submitted_at.slice(0, 10)}
-                    </span>
-                  </div>
 
-                  {sub.target_claim_title && (
-                    <p className="text-xs font-semibold text-[var(--text-primary)]">
-                      Target Record: {sub.target_claim_title}
+                    {sub.target_claim_title && (
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">
+                        Target Record: {sub.target_claim_title}
+                      </p>
+                    )}
+
+                    <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+                      {sub.summary}
                     </p>
-                  )}
 
-                  <p className="text-sm leading-relaxed text-[var(--text-primary)]">{sub.summary}</p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
-                    <div className="flex flex-wrap items-center gap-3 font-mono">
-                      <a
-                        href={sub.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
-                      >
-                        <span>Source URL</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                      {sub.archive_url && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-3 font-mono">
                         <a
-                          href={sub.archive_url}
+                          href={sub.source_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+                          className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
                         >
-                          <span>Wayback Snapshot</span>
+                          <span>Source URL</span>
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
                         </a>
-                      )}
+                        {sub.archive_url && (
+                          <a
+                            href={sub.archive_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+                          >
+                            <span>Wayback Snapshot</span>
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
                     </div>
 
                     {sub.status === 'pending_review' && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSubmissionDecision(sub.id, 'reject')}
-                          className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-red)] cursor-pointer"
-                        >
-                          Reject
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSubmissionDecision(sub.id, 'approve')}
-                          className="min-h-[36px] rounded-md bg-[var(--status-verified)] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                        >
-                          Verify &amp; Merge
-                        </button>
+                      <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-3 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          value={submissionNotes[sub.id] ?? ''}
+                          onChange={(e) =>
+                            setSubmissionNotes((prev) => ({ ...prev, [sub.id]: e.target.value }))
+                          }
+                          placeholder="Optional editor verification note..."
+                          className="flex-1 min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleSubmissionDecision(sub.id, 'reject')}
+                            className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-red)] cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSubmissionDecision(sub.id, 'approve')}
+                            className="min-h-[36px] rounded-md bg-[var(--status-verified)] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                          >
+                            Verify &amp; Merge
+                          </button>
+                        </div>
                       </div>
                     )}
-                  </div>
 
-                  {sub.reviewer_note && (
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      Reviewer Note: {sub.reviewer_note}
-                    </p>
-                  )}
-                </div>
-              ))}
+                    {sub.reviewer_note && (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Reviewer Note: {sub.reviewer_note}
+                        {sub.reviewed_by_editor_id
+                          ? ` · Editor ID #${sub.reviewed_by_editor_id}`
+                          : ''}
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </section>
 
-          {/* Published Records Management (Edit & Delete with verified_by_editor_id Accountability) */}
-          <section className="space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-                Published Dossier Records ({publishedItems.length})
-              </h2>
-              <span className="text-xs text-[var(--text-secondary)]">
-                Edit or Delete with Editor ID Audit Logging
-              </span>
+          {/* Published Records Management & Official Response Statements */}
+          <section id="desk-published" className="scroll-mt-24 space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  Published Dossier Records &amp; Official Responses ({filteredPublishedItems.length})
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Append Official Response Channel (records@domain.ph) clarifications, edit Context
+                  Tags, or delete entries with verified_by_editor_id logging
+                </p>
+              </div>
+
+              <div className="w-full sm:w-64">
+                <label htmlFor="published-cand-filter" className="sr-only">
+                  Filter published records by candidate
+                </label>
+                <select
+                  id="published-cand-filter"
+                  value={publishedCandidateFilter}
+                  onChange={(e) => setPublishedCandidateFilter(e.target.value)}
+                  className="w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="all">All Candidates ({publishedItems.length})</option>
+                  {candidates.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              {publishedItems.map((item) => {
+              {filteredPublishedItems.map((item) => {
                 const isEditing = editingPublishedId === item.id;
+                const isAttachingResponse = officialResponseItemId === item.id;
                 const edit = itemEdits[item.id];
                 return (
                   <div key={item.id} className="p-4 space-y-3">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-                          <span className="font-semibold text-[var(--accent-blue)]">
+                          <Link
+                            to={`/candidate/${item.candidate_slug}`}
+                            className="font-semibold text-[var(--accent-blue)] hover:underline"
+                          >
                             {item.candidate_name}
-                          </span>
+                          </Link>
                           <span aria-hidden="true">·</span>
                           <span>{item.status_badge}</span>
+                          {item.official_response && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-blue)]">
+                                <Scale className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                Official Response Attached
+                              </span>
+                            </>
+                          )}
                           {item.verified_by_editor_id && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -1267,12 +1555,27 @@ export function EditorialDeskPage() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() =>
-                            setEditingPublishedId(isEditing ? null : item.id)
-                          }
+                          onClick={() => openOfficialResponsePanel(item)}
+                          className={`inline-flex min-h-[34px] items-center gap-1 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                            isAttachingResponse
+                              ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--accent-blue)] hover:border-[var(--accent-blue)]'
+                          }`}
+                        >
+                          <Scale className="h-3 w-3" aria-hidden="true" />
+                          <span>
+                            {item.official_response ? 'Edit Official Response' : 'Official Response'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOfficialResponseItemId(null);
+                            setEditingPublishedId(isEditing ? null : item.id);
+                          }}
                           className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
                         >
                           <Pencil className="h-3 w-3" aria-hidden="true" />
@@ -1289,9 +1592,172 @@ export function EditorialDeskPage() {
                       </div>
                     </div>
 
+                    {item.official_response && !isAttachingResponse && (
+                      <div className="rounded bg-[var(--bg-primary)] p-3 text-xs space-y-1">
+                        <p className="font-semibold text-[var(--text-primary)]">
+                          {item.official_response.submitted_by} ({item.official_response.role_or_counsel}) ·{' '}
+                          <span className="font-mono text-[var(--status-verified)]">
+                            {item.official_response.submitted_at}
+                            {item.official_response.verified_within_48h ? ' · 48h SLA' : ''}
+                          </span>
+                        </p>
+                        <p className="text-[var(--text-secondary)]">
+                          {item.official_response.summary}
+                        </p>
+                      </div>
+                    )}
+
+                    {isAttachingResponse && (
+                      <form
+                        onSubmit={(e) => handleSaveOfficialResponse(e, item.id)}
+                        className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-2"
+                      >
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold text-[var(--accent-blue)]">
+                            Append Official Response Channel Filing (records@domain.ph)
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Official / Representative Name
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={officialResponseForm.submitted_by}
+                            onChange={(e) =>
+                              setOfficialResponseForm((p) => ({
+                                ...p,
+                                submitted_by: e.target.value,
+                              }))
+                            }
+                            placeholder="e.g., Atty. Ramon D. Mercado"
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Office Title / Legal Counsel
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={officialResponseForm.role_or_counsel}
+                            onChange={(e) =>
+                              setOfficialResponseForm((p) => ({
+                                ...p,
+                                role_or_counsel: e.target.value,
+                              }))
+                            }
+                            placeholder="e.g., Provincial Legal Officer, Cebu"
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Official Clarification / Clearance Statement (RA 10175 Neutral Summary)
+                          </label>
+                          <textarea
+                            rows={2}
+                            required
+                            minLength={10}
+                            value={officialResponseForm.summary}
+                            onChange={(e) =>
+                              setOfficialResponseForm((p) => ({ ...p, summary: e.target.value }))
+                            }
+                            placeholder="Summarize the submitted NSSDC, resolution dismissal, or official clarification..."
+                            className="mt-1 w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Clearance / Filing Document URL (Optional https://)
+                          </label>
+                          <input
+                            type="url"
+                            value={officialResponseForm.clearance_document_url}
+                            onChange={(e) =>
+                              setOfficialResponseForm((p) => ({
+                                ...p,
+                                clearance_document_url: e.target.value,
+                              }))
+                            }
+                            placeholder="https://www.coa.gov.ph/..."
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 font-mono text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Optional Dossier Status Update
+                          </label>
+                          <select
+                            value={officialResponseForm.status_badge}
+                            onChange={(e) =>
+                              setOfficialResponseForm((p) => ({
+                                ...p,
+                                status_badge: e.target.value,
+                              }))
+                            }
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                          >
+                            <option value="">Keep current ({item.status_badge})</option>
+                            {STATUS_BADGES.map((b) => (
+                              <option key={b} value={b}>
+                                Set status to: {b}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                            <input
+                              type="checkbox"
+                              checked={officialResponseForm.verified_within_48h}
+                              onChange={(e) =>
+                                setOfficialResponseForm((p) => ({
+                                  ...p,
+                                  verified_within_48h: e.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4"
+                            />
+                            <span>Verified &amp; appended within 48-hour SLA</span>
+                          </label>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setOfficialResponseItemId(null)}
+                              className="min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingResponse}
+                              className="min-h-[36px] rounded bg-[var(--accent-blue)] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                            >
+                              {savingResponse
+                                ? 'Appending...'
+                                : 'Append Official Response & Log Editor ID'}
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    )}
+
                     {isEditing && edit && (
                       <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-2">
                         <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Headline
+                          </label>
                           <input
                             type="text"
                             value={edit.title}
@@ -1301,10 +1767,13 @@ export function EditorialDeskPage() {
                                 [item.id]: { ...edit, title: e.target.value },
                               }))
                             }
-                            className="w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
                           />
                         </div>
                         <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Neutral Summary (RA 10175)
+                          </label>
                           <textarea
                             rows={2}
                             value={edit.factual_summary}
@@ -1314,7 +1783,69 @@ export function EditorialDeskPage() {
                                 [item.id]: { ...edit, factual_summary: e.target.value },
                               }))
                             }
-                            className="w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                            className="mt-1 w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Status Badge
+                          </label>
+                          <select
+                            value={edit.status_badge}
+                            onChange={(e) =>
+                              setItemEdits((prev) => ({
+                                ...prev,
+                                [item.id]: {
+                                  ...edit,
+                                  status_badge: e.target.value as DossierStatusBadge,
+                                },
+                              }))
+                            }
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                          >
+                            {STATUS_BADGES.map((b) => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Context Tag
+                          </label>
+                          <select
+                            value={edit.suggested_context_tag}
+                            onChange={(e) =>
+                              setItemEdits((prev) => ({
+                                ...prev,
+                                [item.id]: { ...edit, suggested_context_tag: e.target.value },
+                              }))
+                            }
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
+                          >
+                            <option value="">None</option>
+                            {contextTags.map((t) => (
+                              <option key={t.tag} value={t.tag}>
+                                {t.tag}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Context Note
+                          </label>
+                          <input
+                            type="text"
+                            value={edit.context_note}
+                            onChange={(e) =>
+                              setItemEdits((prev) => ({
+                                ...prev,
+                                [item.id]: { ...edit, context_note: e.target.value },
+                              }))
+                            }
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
                           />
                         </div>
                         <div className="flex justify-end sm:col-span-2">
@@ -1335,7 +1866,7 @@ export function EditorialDeskPage() {
           </section>
 
           {/* PostgreSQL Internal Audit Accountability Log */}
-          <section className="space-y-3">
+          <section id="desk-audit-log" className="scroll-mt-24 space-y-3">
             <div className="flex items-center gap-2">
               <History className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
               <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
@@ -1358,8 +1889,8 @@ export function EditorialDeskPage() {
                   {auditLogs.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-4 text-[var(--text-secondary)]">
-                        No editorial mutations logged yet. Publish, edit, or delete a record to
-                        record an accountable audit entry.
+                        No editorial mutations logged yet. Publish, edit, attach an official
+                        response, or delete a record to log an accountable audit entry.
                       </td>
                     </tr>
                   ) : (

@@ -18,6 +18,7 @@ import type {
   EditorProfile,
   EditorRole,
   LocationBarangay,
+  OfficialResponseEntry,
 } from '../types/civic.ts';
 import { db } from './index.ts';
 import {
@@ -773,6 +774,57 @@ export async function publishOrEditDossierItemRepo(
   } catch (error) {
     console.error('publishOrEditDossierItemRepo failed:', error);
     throw new Error('Failed to update dossier record.', { cause: error });
+  }
+}
+
+export async function attachOfficialResponseRepo(
+  editor: EditorProfile,
+  itemId: string,
+  responseEntry: OfficialResponseEntry,
+  nextStatusBadge?: DossierStatusBadge
+): Promise<DossierItem | null> {
+  try {
+    const [existing] = await db
+      .select()
+      .from(dossierItems)
+      .where(and(eq(dossierItems.id, itemId), isNull(dossierItems.deletedAt)));
+    if (!existing) return null;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const [updated] = await db
+      .update(dossierItems)
+      .set({
+        officialResponse: responseEntry,
+        statusBadge: nextStatusBadge ?? existing.statusBadge,
+        verifiedBy: editor.display_name,
+        verifiedByEditorId: editor.id,
+        verifiedAt: today,
+        updatedByEditorId: editor.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(dossierItems.id, itemId))
+      .returning();
+
+    await db.insert(editorialAuditLogs).values({
+      action: 'official_response_attach',
+      entityType: 'dossier_item',
+      entityId: updated.id,
+      verifiedByEditorId: editor.id,
+      editorDisplayName: editor.display_name,
+      details: {
+        candidate_id: updated.candidateId,
+        title: updated.title,
+        submitted_by: responseEntry.submitted_by,
+        verified_within_48h: responseEntry.verified_within_48h,
+        status_badge: updated.statusBadge,
+      },
+    });
+
+    await recomputeCandidateMetrics(updated.candidateId);
+    return mapDossierItemRow(updated);
+  } catch (error) {
+    console.error('attachOfficialResponseRepo failed:', error);
+    throw new Error('Failed to attach Official Response statement.', { cause: error });
   }
 }
 

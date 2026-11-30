@@ -300,10 +300,12 @@ function ShareSummaryCardModal({
   primarySourceUrl: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setCopied(false);
+    setCopiedLink(false);
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -318,6 +320,17 @@ function ShareSummaryCardModal({
       ? `${window.location.origin}/candidate/${candidate.slug}`
       : `https://bantayrecord.ph/candidate/${candidate.slug}`;
 
+  const appliedContextTags = Array.from(
+    new Set(
+      candidate.dossier_items
+        .map((i) => i.suggested_context_tag)
+        .filter((t): t is string => Boolean(t))
+    )
+  );
+  const officialResponseCount = candidate.dossier_items.filter((i) =>
+    Boolean(i.official_response)
+  ).length;
+
   const summaryBlock =
     candidate.candidate_type === 'incumbent'
       ? [
@@ -327,10 +340,18 @@ function ShareSummaryCardModal({
           `Promises Completed: ${candidate.summary_metrics.promises_completed}/${candidate.summary_metrics.promises_total}`,
           `Projects: ${candidate.summary_metrics.projects_completed} completed, ${candidate.summary_metrics.projects_active} active`,
           `Active COA Audit Flags: ${candidate.summary_metrics.coa_flags_count}`,
+          appliedContextTags.length > 0
+            ? `Context Tags: ${appliedContextTags.join(', ')}`
+            : null,
+          officialResponseCount > 0
+            ? `Official Responses on File: ${officialResponseCount}`
+            : null,
           `Verified by ${candidate.verified_by_desk} — ${candidate.last_verified_at}`,
           `Dossier: ${pageUrl}`,
           `Primary Source: ${primarySourceUrl}`,
-        ].join('\n')
+        ]
+          .filter(Boolean)
+          .join('\n')
       : [
           `BANTAYRECORD — 2-TIER CHALLENGER ACCOUNTABILITY`,
           `${candidate.full_name} (${candidate.ballot_name})`,
@@ -350,6 +371,16 @@ function ShareSummaryCardModal({
       setTimeout(() => setCopied(false), 2500);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(pageUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setCopiedLink(false);
     }
   };
 
@@ -386,8 +417,8 @@ function ShareSummaryCardModal({
           </button>
         </div>
 
-        {/* Rendered Lightweight Civic Card */}
-        <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-5 space-y-3">
+        {/* Rendered Lightweight Civic Card (surface contrast, single elevation) */}
+        <div className="rounded-md bg-[var(--bg-primary)] p-5 space-y-3">
           <div className="grid h-1 w-full grid-cols-3" aria-hidden="true">
             <div className="bg-[var(--accent-blue)]" />
             <div className="bg-[var(--accent-gold)]" />
@@ -457,15 +488,47 @@ function ShareSummaryCardModal({
               </>
             )}
           </div>
+
+          {(appliedContextTags.length > 0 || officialResponseCount > 0) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+              {appliedContextTags.length > 0 && (
+                <span>
+                  <strong className="text-[var(--text-primary)]">Context Tags:</strong>{' '}
+                  {appliedContextTags.join(', ')}
+                </span>
+              )}
+              {officialResponseCount > 0 && (
+                <span className="font-semibold text-[var(--accent-blue)]">
+                  {officialResponseCount} Official Response on file
+                </span>
+              )}
+            </div>
+          )}
+
           <p className="truncate font-mono text-[11px] text-[var(--accent-blue)]">
             Source: {primarySourceUrl}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <span className="text-xs text-[var(--text-secondary)]">
-            Includes Editorial Desk timestamp &amp; direct source URL.
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[var(--status-verified)]" aria-hidden="true" />
+                <span>Copied Dossier Link</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Copy Dossier URL</span>
+              </>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={handleCopy}

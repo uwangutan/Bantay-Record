@@ -269,6 +269,29 @@ export async function editDossierItem(
   });
 }
 
+export async function attachOfficialResponse(
+  token: string,
+  itemId: string,
+  payload: {
+    submitted_by: string;
+    role_or_counsel: string;
+    summary: string;
+    submitted_at?: string;
+    clearance_document_url?: string;
+    verified_within_48h: boolean;
+    status_badge?: DossierStatusBadge;
+  }
+): Promise<{ ok: boolean; item: DossierItem }> {
+  return fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}/official-response`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function deleteDossierItem(token: string, itemId: string): Promise<void> {
   await fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}`, {
     method: 'DELETE',

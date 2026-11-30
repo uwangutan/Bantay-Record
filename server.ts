@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import {
+  attachOfficialResponseRepo,
   createCommunitySubmissionRepo,
   decideCommunitySubmissionRepo,
   deleteDossierItemRepo,
@@ -60,8 +61,10 @@ async function requireEditorAuth(req: EditorRequest, res: Response, next: NextFu
 
   try {
     const decoded = await adminAuth.verifyIdToken(token);
-    if (!decoded.email) {
-      res.status(403).json({ error: 'Account email is required for Editorial Desk verification.' });
+    if (!decoded.email || decoded.email_verified === false) {
+      res.status(403).json({
+        error: 'A verified account email is required for Editorial Desk verification.',
+      });
       return;
     }
 
@@ -92,7 +95,7 @@ function requireSuperAdmin(req: EditorRequest, res: Response, next: NextFunction
 }
 
 function isPrivateOrBlockedHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
     lower === 'localhost' ||
     lower === '127.0.0.1' ||
@@ -488,6 +491,9 @@ ${rawText}
         config: {
           systemInstruction: EXTRACTION_SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',
+          temperature: 0.1,
+          topK: 20,
+          topP: 0.9,
           seed: 42,
           safetySettings: [
             {
@@ -665,6 +671,82 @@ ${rawText}
       res.status(500).json({ error: err instanceof Error ? err.message : 'Edit failed.' });
     }
   });
+
+  // Protected: Append or Update Official Response Channel statement (logs verified_by_editor_id)
+  app.post(
+    '/api/editorial/items/:id/official-response',
+    requireEditorAuth,
+    async (req: EditorRequest, res) => {
+      try {
+        const body = req.body ?? {};
+        const submittedBy = sanitizePlainText(String(body.submitted_by ?? ''), 120);
+        const roleOrCounsel = sanitizePlainText(String(body.role_or_counsel ?? ''), 120);
+        const summary = sanitizePlainText(String(body.summary ?? ''), 600);
+        const submittedAtRaw = String(body.submitted_at ?? '').trim();
+        const submittedAt = /^\d{4}-\d{2}-\d{2}$/.test(submittedAtRaw)
+          ? submittedAtRaw
+          : new Date().toISOString().slice(0, 10);
+        const verifiedWithin48h = body.verified_within_48h !== false;
+
+        if (!submittedBy || !roleOrCounsel || summary.length < 10) {
+          res.status(400).json({
+            error:
+              'Official name, role/legal counsel, and a neutral summary (min 10 characters) are required.',
+          });
+          return;
+        }
+
+        let clearanceUrl: string | undefined;
+        let archiveUrl: string | undefined;
+        const rawDocUrl = String(body.clearance_document_url ?? '').trim();
+        if (rawDocUrl) {
+          const validUrl = validatePublicHttpsUrl(rawDocUrl);
+          if (!validUrl) {
+            res.status(400).json({
+              error:
+                'Clearance document URL must be a valid public https:// link if provided.',
+            });
+            return;
+          }
+          clearanceUrl = validUrl.toString();
+          const archived = await archiveUrlWithWayback(validUrl);
+          archiveUrl = archived.archiveUrl;
+        }
+
+        const nextStatusBadge =
+          body.status_badge && VALID_BADGES.includes(body.status_badge)
+            ? (body.status_badge as DossierStatusBadge)
+            : undefined;
+
+        const updated = await attachOfficialResponseRepo(
+          req.editor!,
+          req.params.id,
+          {
+            id: `resp-${Date.now()}`,
+            submitted_by: submittedBy,
+            role_or_counsel: roleOrCounsel,
+            submitted_at: submittedAt,
+            summary,
+            clearance_document_url: clearanceUrl,
+            archive_url: archiveUrl,
+            verified_within_48h: verifiedWithin48h,
+          },
+          nextStatusBadge
+        );
+
+        if (!updated) {
+          res.status(404).json({ error: 'Dossier item not found.' });
+          return;
+        }
+        res.json({ ok: true, item: updated });
+      } catch (err: unknown) {
+        res.status(500).json({
+          error:
+            err instanceof Error ? err.message : 'Failed to append Official Response statement.',
+        });
+      }
+    }
+  );
 
   // Protected: Delete / Archive Item (Logs verified_by_editor_id + deleted_by_editor_id + timestamp)
   app.delete('/api/editorial/items/:id', requireEditorAuth, async (req: EditorRequest, res) => {
