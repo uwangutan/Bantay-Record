@@ -143,6 +143,8 @@ def verify_service_token(authorization: Optional[str] = Header(default=None)) ->
 
 def _is_blocked_ip(ip_str: str) -> bool:
     ip = ipaddress.ip_address(ip_str)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
     if (
         ip.is_private
         or ip.is_loopback
@@ -165,6 +167,11 @@ def validate_public_https_url(raw_url: str) -> str:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No-Link-No-Claim Gate: Only public https:// URLs are permitted.",
+        )
+    if parsed.username or parsed.password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Embedded URL credentials are not permitted.",
         )
 
     hostname = (parsed.hostname or "").lower().rstrip(".")

@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getAllPublishedCandidates } from '../lib/api';
+import { getAllPublishedCandidates, resolveWaybackUrl } from '../lib/api';
 import { Link } from '../lib/router';
 import type { Candidate, DossierItem, DossierStatusBadge } from '../types';
 
@@ -157,18 +157,16 @@ function BreakdownItemsList({
               <span>Primary Source</span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
-            {item.archive_url && (
-              <a
-                href={item.archive_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
-              >
-                <Archive className="h-3 w-3" aria-hidden="true" />
-                <span>Wayback</span>
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-            )}
+            <a
+              href={resolveWaybackUrl(item.archive_url, item.source_url)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+            >
+              <Archive className="h-3 w-3" aria-hidden="true" />
+              <span>Wayback</span>
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
             <Link
               to={`/candidate/${candidateSlug}${sectionHash}`}
               className="text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
@@ -1024,14 +1022,14 @@ export function ComparePage() {
                     sourceMap.set(i.source_url, {
                       title: i.title,
                       original: i.source_url,
-                      archive: i.archive_url || i.source_url,
+                      archive: resolveWaybackUrl(i.archive_url, i.source_url),
                     });
                   }
                   for (const r of cand.challenger_records ?? []) {
                     sourceMap.set(r.source_url, {
                       title: r.label,
                       original: r.source_url,
-                      archive: r.archive_url,
+                      archive: resolveWaybackUrl(r.archive_url, r.source_url),
                     });
                   }
                   const uniqueUrls = Array.from(sourceMap.values());

@@ -1,32 +1,76 @@
+import { Suspense, lazy } from 'react';
 import { Layout } from './components/Layout';
 import { RouterProvider, useRouter } from './lib/router';
 import { ThemeProvider } from './lib/theme';
-import { CandidateDossierPage } from './pages/CandidateDossierPage';
-import { CharterPage } from './pages/CharterPage';
-import { ComparePage } from './pages/ComparePage';
-import { EditorialDeskPage } from './pages/EditorialDeskPage';
-import { HomePage } from './pages/HomePage';
+
+const HomePage = lazy(() =>
+  import('./pages/HomePage').then((m) => ({ default: m.HomePage }))
+);
+const CandidateDossierPage = lazy(() =>
+  import('./pages/CandidateDossierPage').then((m) => ({ default: m.CandidateDossierPage }))
+);
+const ComparePage = lazy(() =>
+  import('./pages/ComparePage').then((m) => ({ default: m.ComparePage }))
+);
+const CharterPage = lazy(() =>
+  import('./pages/CharterPage').then((m) => ({ default: m.CharterPage }))
+);
+const EditorialDeskPage = lazy(() =>
+  import('./pages/EditorialDeskPage').then((m) => ({ default: m.EditorialDeskPage }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-secondary)]">
+      Loading verified public records...
+    </div>
+  );
+}
 
 function RouteSwitch() {
   const { pathname } = useRouter();
 
   if (pathname === '/') {
-    return <HomePage />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <HomePage />
+      </Suspense>
+    );
   }
   if (pathname.startsWith('/candidate/')) {
     const slug = pathname.replace('/candidate/', '').split('/')[0];
-    return <CandidateDossierPage slug={slug} />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <CandidateDossierPage slug={slug} />
+      </Suspense>
+    );
   }
   if (pathname === '/compare') {
-    return <ComparePage />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <ComparePage />
+      </Suspense>
+    );
   }
   if (pathname === '/charter') {
-    return <CharterPage />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <CharterPage />
+      </Suspense>
+    );
   }
   if (pathname === '/admin/desk') {
-    return <EditorialDeskPage />;
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <EditorialDeskPage />
+      </Suspense>
+    );
   }
-  return <HomePage />;
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <HomePage />
+    </Suspense>
+  );
 }
 
 export default function App() {

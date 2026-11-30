@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
-import { getCandidateBySlug } from '../lib/api';
+import { getCandidateBySlug, resolveWaybackUrl } from '../lib/api';
 import { Link } from '../lib/router';
 import type {
   ArchivedSource,
@@ -200,18 +200,16 @@ function DossierRecordRow({
           <span>Primary Source</span>
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
         </a>
-        {item.archive_url && (
-          <a
-            href={item.archive_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-[var(--status-verified)] hover:underline"
-          >
-            <Archive className="h-3 w-3" aria-hidden="true" />
-            <span>Wayback Snapshot</span>
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </a>
-        )}
+        <a
+          href={resolveWaybackUrl(item.archive_url, item.source_url)}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-mono text-[var(--status-verified)] hover:underline"
+        >
+          <Archive className="h-3 w-3" aria-hidden="true" />
+          <span>Wayback Snapshot</span>
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
         <a
           href={`#vault-${item.source_id}`}
           className="inline-flex items-center gap-1 font-mono text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
@@ -274,7 +272,7 @@ function ChallengerRecordRow({ record }: { record: ChallengerTierRecord }) {
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
         </a>
         <a
-          href={record.archive_url}
+          href={resolveWaybackUrl(record.archive_url, record.source_url)}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
@@ -641,7 +639,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           documentType: 'Archived Citation',
           publishedDate: item.record_date || item.verified_at || data.candidate.last_verified_at,
           originalUrl: item.source_url,
-          archiveUrl: item.archive_url || item.source_url,
+          archiveUrl: resolveWaybackUrl(item.archive_url, item.source_url),
           isPrimaryLive: true,
         });
       }
@@ -656,7 +654,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           documentType: 'Registry Record',
           publishedDate: data.candidate.last_verified_at,
           originalUrl: cr.source_url,
-          archiveUrl: cr.archive_url,
+          archiveUrl: resolveWaybackUrl(cr.archive_url, cr.source_url),
           isPrimaryLive: true,
         });
       }
@@ -1130,16 +1128,14 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                         >
                           Primary Source
                         </a>
-                        {p.archive_url && (
-                          <a
-                            href={p.archive_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[var(--status-verified)] hover:underline"
-                          >
-                            Wayback Snapshot
-                          </a>
-                        )}
+                        <a
+                          href={resolveWaybackUrl(p.archive_url, p.source_url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--status-verified)] hover:underline"
+                        >
+                          Wayback Snapshot
+                        </a>
                       </span>
                     </li>
                   ))}
@@ -1263,16 +1259,14 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                         >
                           Primary Source
                         </a>
-                        {proj.archive_url && (
-                          <a
-                            href={proj.archive_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[var(--status-verified)] hover:underline"
-                          >
-                            Wayback Snapshot
-                          </a>
-                        )}
+                        <a
+                          href={resolveWaybackUrl(proj.archive_url, proj.source_url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--status-verified)] hover:underline"
+                        >
+                          Wayback Snapshot
+                        </a>
                       </span>
                     </li>
                   ))}

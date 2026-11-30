@@ -41,6 +41,7 @@ import type {
   CandidateDossierExtraction,
   CommunitySubmission,
   ContextTagDefinition,
+  DocumentType,
   DossierItem,
   DossierStatusBadge,
   EditorialAuditLogEntry,
@@ -101,6 +102,7 @@ export function EditorialDeskPage() {
   const [contextTags, setContextTags] = useState<ContextTagDefinition[]>([]);
 
   const [extractCandidateId, setExtractCandidateId] = useState('');
+  const [extractDocType, setExtractDocType] = useState<DocumentType>('COA Audit Report');
   const [extractSourceUrl, setExtractSourceUrl] = useState(
     'https://www.coa.gov.ph/reports/annual-audit-reports/cebu-province-2025'
   );
@@ -110,6 +112,8 @@ export function EditorialDeskPage() {
   const [lastExtraction, setLastExtraction] = useState<{
     extraction: CandidateDossierExtraction;
     archiveUrl: string;
+    scrapedFromUrl?: boolean;
+    scrapedChars?: number;
     createdDraftsCount: number;
   } | null>(null);
 
@@ -345,7 +349,8 @@ export function EditorialDeskPage() {
       const res = await extractWithGemini(idToken, {
         candidate_id: extractCandidateId,
         source_url: extractSourceUrl,
-        raw_text: extractRawText,
+        raw_text: extractRawText.trim() || undefined,
+        document_type: extractDocType,
       });
       setLastExtraction(res);
       setExtractRawText('');
@@ -1002,7 +1007,7 @@ export function EditorialDeskPage() {
             </div>
 
             <form onSubmit={handleRunExtraction} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label
                     htmlFor="ext-candidate"
@@ -1026,10 +1031,33 @@ export function EditorialDeskPage() {
 
                 <div>
                   <label
+                    htmlFor="ext-doctype"
+                    className="block text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    Primary Document Type
+                  </label>
+                  <select
+                    id="ext-doctype"
+                    value={extractDocType}
+                    onChange={(e) => setExtractDocType(e.target.value as DocumentType)}
+                    className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                  >
+                    <option value="COA Audit Report">COA Audit Report</option>
+                    <option value="Legislative Tracker">Legislative Tracker</option>
+                    <option value="COMELEC Filing">COMELEC Filing</option>
+                    <option value="LGU Transparency Portal">LGU Transparency Portal</option>
+                    <option value="Court / Ombudsman Record">Court / Ombudsman Record</option>
+                    <option value="News Archive">News Archive</option>
+                    <option value="Registry Record">Registry Record</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
                     htmlFor="ext-url"
                     className="block text-xs font-semibold text-[var(--text-primary)]"
                   >
-                    Primary Source URL (No-Link-No-Claim Gate)
+                    Primary Source URL (PDF or HTML)
                   </label>
                   <input
                     id="ext-url"
@@ -1044,19 +1072,23 @@ export function EditorialDeskPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="ext-text"
-                  className="block text-xs font-semibold text-[var(--text-primary)]"
-                >
-                  Source Document Excerpt
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="ext-text"
+                    className="block text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    Source Document Excerpt (Optional)
+                  </label>
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    Leave blank to auto-fetch &amp; parse PDF/HTML from the URL above
+                  </span>
+                </div>
                 <textarea
                   id="ext-text"
-                  required
                   rows={4}
                   value={extractRawText}
                   onChange={(e) => setExtractRawText(e.target.value)}
-                  placeholder="Paste COA report excerpt, legislative status text, or LGU transparency notice..."
+                  placeholder="Optional: paste excerpt to override, or leave empty to scrape the PDF/HTML URL directly..."
                   className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
                 />
               </div>
@@ -1076,6 +1108,9 @@ export function EditorialDeskPage() {
                   <p className="text-xs font-semibold text-[var(--status-verified)]">
                     Extracted {lastExtraction.createdDraftsCount} draft record(s) into PostgreSQL
                     Review Queue · Wayback Snapshot Assigned
+                    {lastExtraction.scrapedFromUrl
+                      ? ` · Scraped ${lastExtraction.scrapedChars ?? 0} chars from URL`
+                      : ''}
                   </p>
                   <pre className="max-h-56 overflow-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 font-mono text-[11px] text-[var(--text-primary)]">
                     {JSON.stringify(lastExtraction.extraction, null, 2)}
@@ -1094,7 +1129,7 @@ export function EditorialDeskPage() {
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
-                    {extracting ? 'Extracting Structured JSON...' : 'Extract to Draft Queue'}
+                    {extracting ? 'Fetching & Extracting...' : 'Scrape & Extract to Draft Queue'}
                   </span>
                 </button>
               </div>

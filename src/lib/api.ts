@@ -5,6 +5,7 @@ import type {
   CandidateDossierExtraction,
   CommunitySubmission,
   ContextTagDefinition,
+  DocumentType,
   DonorLedgerEntry,
   DossierItem,
   DossierSectionType,
@@ -65,13 +66,12 @@ export async function getCandidatesForCompare(slugs: string[]): Promise<Candidat
   return fetchJson<Candidate[]>(`/api/compare?${params.toString()}`);
 }
 
+import { isValidPublicHttpsUrl, resolveWaybackUrl } from './civicGuards';
+
+export { resolveWaybackUrl };
+
 export function isValidHttpsUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url.trim());
-    return parsed.protocol === 'https:' && parsed.hostname.includes('.');
-  } catch {
-    return false;
-  }
+  return isValidPublicHttpsUrl(url);
 }
 
 export async function submitCommunityCorrection(payload: {
@@ -209,12 +209,19 @@ export async function getEditorialQueue(token: string): Promise<{
 
 export async function extractWithGemini(
   token: string,
-  payload: { candidate_id: string; source_url: string; raw_text: string }
+  payload: {
+    candidate_id: string;
+    source_url: string;
+    raw_text?: string;
+    document_type?: DocumentType;
+  }
 ): Promise<{
   ok: boolean;
   extraction: CandidateDossierExtraction;
   archiveUrl: string;
   archivedLive: boolean;
+  scrapedFromUrl?: boolean;
+  scrapedChars?: number;
   createdDraftsCount: number;
 }> {
   return fetchJson('/api/editorial/extract', {
