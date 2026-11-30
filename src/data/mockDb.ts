@@ -128,7 +128,7 @@ export const MOCK_SOURCES: ArchivedSource[] = [
   },
   {
     id: 'src-comelec-coc-2028',
-    title: 'COMELEC Certified List of Candidates — May 8, 2028 Pilot Registry',
+    title: 'COMELEC Certified List of Candidates — May 8, 2028 Registry',
     publisher: 'Commission on Elections (COMELEC)',
     document_type: 'COMELEC Filing',
     published_date: '2026-11-02',
@@ -935,9 +935,9 @@ export const MOCK_CONTEXT_TAG_DEFINITIONS: ContextTagDefinition[] = [
 ];
 
 export const AI_EXTRACTION_GOVERNANCE_RULES: string[] = [
-  'Zero-Hallucination & No-Link-No-Claim Rule: No claim, date, budget figure, or legal status may exist without an explicit primary source_url.',
-  'RA 10175 Strict Attribution Rule: All findings are attributed neutrally to the issuing institution (e.g., "According to the COA 2025 Annual Audit Report...").',
-  'Deterministic Extraction Parameters: Temperature 0.1, Top-K 20, Top-P 0.90, strict application/json schema validation.',
-  'Human Editorial Publish Lock: All AI-extracted records default to editorial_status = "draft" and cannot render publicly until verified and published by a human editor.',
-  'Permanent Archiving: Every primary source_url is paired with an Internet Archive Wayback Machine snapshot URL to eliminate post-election link rot.',
+  'Primary Source Rule: No claim, date, budget figure, or legal status may appear without an explicit verifiable primary source link.',
+  'Neutral Attribution Rule (RA 10175): All findings are attributed neutrally to the issuing institution (e.g., "According to the COA 2025 Annual Audit Report...").',
+  'Structured Fact Verification: Automated drafting uses consistent, low-variance fact extraction anchored strictly to the cited document.',
+  'Human Editorial Approval: All AI-assisted drafts remain unpublished until verified and signed off by a human editor.',
+  'Permanent Archiving: Every primary source link is paired with an Internet Archive Wayback Machine snapshot to prevent post-election link rot.',
 ];

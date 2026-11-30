@@ -32,13 +32,13 @@ const RACE_PRESETS: RacePreset[] = [
   {
     id: 'cebu-gov',
     label: 'Cebu Governor Race',
-    subtitle: 'Incumbent vs. 2-Tier Challenger',
+    subtitle: 'Incumbent vs. Challenger',
     slugs: ['roberto-kintanar', 'marco-villanueva'],
   },
   {
     id: 'cebu-city-mayor',
     label: 'Cebu City Mayor Race',
-    subtitle: 'Incumbent vs. 2-Tier Challenger',
+    subtitle: 'Incumbent vs. Challenger',
     slugs: ['elena-magbanua', 'paolo-gomez'],
   },
   {
@@ -213,7 +213,7 @@ function CompareShareModal({
       const audits = c.dossier_items.filter((i) => i.section_type === 'audit_controversy');
       return [
         `\n• ${c.full_name} (${c.office_sought} · ${
-          c.candidate_type === 'incumbent' ? 'Incumbent' : 'Challenger 2-Tier'
+          c.candidate_type === 'incumbent' ? 'Incumbent' : 'Challenger'
         })`,
         `  Promises tracked: ${c.summary_metrics.promises_completed}/${c.summary_metrics.promises_total} (${promises.length} itemized) | Projects: ${c.summary_metrics.projects_completed} done, ${c.summary_metrics.projects_active} active (${projects.length} itemized) | Active COA Flags: ${c.summary_metrics.coa_flags_count} (${audits.length} audit entries)`,
         `  Verified ${c.last_verified_at}: ${origin}/candidate/${c.slug}`,
@@ -498,8 +498,8 @@ export function ComparePage() {
             </strong>
             You are comparing an incumbent official with a first-time challenger. Incumbents carry
             prior COA audit reports, project budgets, and legislative records; challengers are
-            evaluated under the 2-Tier Challenger Accountability Template (public registries +
-            verified institutional affiliations).
+            evaluated using verified public registries, organizational affiliations, and public
+            court records.
           </p>
         </div>
       )}
@@ -549,7 +549,7 @@ export function ComparePage() {
                         Ballot #{cand.ballot_number} ·{' '}
                         {cand.candidate_type === 'incumbent'
                           ? 'Incumbent'
-                          : 'Challenger (2-Tier)'}
+                          : 'Challenger'}
                       </p>
                       <Link
                         to={`/candidate/${cand.slug}`}
@@ -841,7 +841,7 @@ export function ComparePage() {
                           sectionHash="#section-audits"
                           emptyMessage={
                             cand.candidate_type === 'challenger'
-                              ? 'No prior public office COA audit reports apply; see Tier 1 public court checks below.'
+                              ? 'No prior public office COA audit reports apply; see public court checks below.'
                               : 'Zero published COA audit flags or Ombudsman complaints on record.'
                           }
                         />
@@ -867,8 +867,8 @@ export function ComparePage() {
                         </span>
                         <span className="mt-1 block text-[11px] text-[var(--text-secondary)]">
                           {expandedRows.challenger
-                            ? 'Hide COMELEC, SEC, PRC/IBP & Tier 2 records'
-                            : 'Expand Tier 1 registries & Tier 2 affiliations'}
+                            ? 'Hide COMELEC, SEC, PRC/IBP & affiliation records'
+                            : 'Expand public registries & verified affiliations'}
                         </span>
                       </div>
                       {expandedRows.challenger ? (
@@ -898,10 +898,10 @@ export function ComparePage() {
                             {cand.candidate_type === 'challenger' ? (
                               <>
                                 <span className="block font-semibold text-[var(--text-primary)]">
-                                  {tier1} Tier 1 Registries · {verifiedOrgs} Verified Org
+                                  {tier1} Public Registries · {verifiedOrgs} Verified Org
                                 </span>
                                 <span className="block text-[11px] text-[var(--text-secondary)]">
-                                  2-Tier Challenger Accountability checks
+                                  Public registry &amp; affiliation checks
                                 </span>
                               </>
                             ) : (
@@ -910,7 +910,7 @@ export function ComparePage() {
                                   Incumbent Dossier Track
                                 </span>
                                 <span className="block text-[11px] text-[var(--text-secondary)]">
-                                  Evaluated via 4-section public office record
+                                  Evaluated via public office record
                                 </span>
                               </>
                             )}
@@ -933,7 +933,8 @@ export function ComparePage() {
                                 <div key={rec.id} className="space-y-1 py-1.5">
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                     <span className="font-mono font-semibold text-[var(--text-secondary)]">
-                                      Tier {rec.tier} · {rec.category}
+                                      {rec.tier === 1 ? 'Public Registry' : 'Platform / Affiliation'} ·{' '}
+                                      {rec.category}
                                     </span>
                                     {rec.verification_status === 'Verified Affiliation' ? (
                                       <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-verified)]">

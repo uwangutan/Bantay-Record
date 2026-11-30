@@ -572,10 +572,10 @@ export function EditorialDeskPage() {
                 Invite-Only Editor Authentication (2FA Enforced)
               </h2>
               <p className="max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
-                Self-registration and public sign-ups are permanently disabled on this route. Sign
-                in with a Google account pre-approved by the Super Admin (with Google 2-Step
-                Verification / Firebase MFA enabled). Every publish, edit, and deletion is logged in
-                PostgreSQL under your internal <span className="font-mono">verified_by_editor_id</span>.
+                Public sign-ups are disabled on this desk. Sign in with a Google account
+                pre-approved by the Editorial Lead (with two-factor authentication enabled). Every
+                publish, edit, and removal is permanently signed and timestamped in the editorial
+                audit log.
               </p>
             </div>
           </div>
@@ -603,7 +603,7 @@ export function EditorialDeskPage() {
               </span>
             </button>
             <span className="text-xs text-[var(--text-secondary)]">
-              No public registration · Role-Based Access Control (RBAC)
+              No public registration · Invite-Only Editorial Access
             </span>
           </div>
         </section>

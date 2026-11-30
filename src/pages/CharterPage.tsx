@@ -24,38 +24,38 @@ const GOVERNANCE_PILLARS = [
   },
   {
     index: '02.',
-    title: 'Invite-Only Editorial Desk & Conflict-of-Interest Recusals',
-    body: 'Public registration on /admin/desk is permanently disabled. Only pre-approved civic editors provisioned with mandatory Two-Factor Authentication may publish records, logging an internal verified_by_editor_id and timestamp on every change.',
+    title: 'Vetted Editorial Team & Conflict-of-Interest Recusals',
+    body: 'Public registration for publishing tools is disabled. Only pre-approved civic editors using two-factor authentication may publish updates, with every edit permanently signed and timestamped for accountability.',
   },
   {
     index: '03.',
-    title: 'RA 10175 Cyberlibel Safe Harbor & Neutral Attribution',
-    body: 'All audit findings, legislative delays, and court filings are attributed verbatim to their issuing institution (e.g., "According to the COA CY 2025 Annual Audit Report..."). Speculative commentary and loaded adjectives are stripped before publication.',
+    title: 'Neutral Attribution & Fair-Report Standards (RA 10175)',
+    body: 'All audit findings, legislative delays, and court filings are attributed directly to their issuing institution (e.g., "According to the COA CY 2025 Annual Audit Report..."). Speculative commentary and loaded adjectives are stripped before publication.',
   },
   {
     index: '04.',
-    title: 'Official Response Channel & 48-Hour Clearance SLA',
+    title: 'Official Response Channel & 48-Hour Review',
     body: 'Any sitting official, challenger, or legal representative may submit formal clarifications, lifted COA Notices of Settlement (NSSDC), or dismissed Ombudsman/court resolutions via records@domain.ph for verification and dossier attachment within 48 hours.',
   },
   {
     index: '05.',
-    title: 'Anti-Brigading URL-Gated Community Corrections',
-    body: 'Open comment sections and 1–5 star ratings are excluded to prevent troll-farm manipulation. Community members may only submit missing records or corrections backed by a verifiable public https:// primary URL and a neutral summary under 280 characters.',
+    title: 'Source-Verified Community Corrections',
+    body: 'Open comment sections and 1–5 star ratings are excluded to prevent coordinated manipulation. Community members may only submit missing records or corrections backed by a verifiable public https:// primary link and a neutral summary under 280 characters.',
   },
   {
     index: '06.',
-    title: 'Permanent Wayback Archiving & Low-Bandwidth Access',
-    body: 'Every primary source URL is paired with an Internet Archive Wayback Machine snapshot URL (archive_url) to defeat post-election link rot, delivered in a text-first <500 KB mobile layout for prepaid data users.',
+    title: 'Permanent Wayback Archiving & Fast Mobile Access',
+    body: 'Every primary source link is paired with an Internet Archive Wayback Machine snapshot to prevent post-election link rot, delivered in a lightweight, text-first mobile format built for prepaid data users.',
   },
 ];
 
 const AI_ENGINE_SPECS = [
-  { label: 'Extraction Model', value: 'gemini-4-hydrogen / gemini-3.5-flash-lite' },
-  { label: 'Determinism Controls', value: 'Temperature 0.1 · Top-K 20 · Top-P 0.90' },
-  { label: 'Schema Contract', value: 'application/json (CandidateDossierExtraction)' },
-  { label: 'Safety Thresholds', value: 'Block Most (Hate, Harassment, Sexual, Dangerous)' },
-  { label: 'Publish Gate', value: 'editorial_status = "draft" until human editor sign-off' },
-  { label: 'Link-Rot Protection', value: 'Automated Internet Archive Wayback SPN2 snapshot' },
+  { label: 'Automated Drafting', value: 'Structured fact extraction from primary PDFs & records' },
+  { label: 'Neutrality Guardrails', value: 'Institutional attribution required on every item' },
+  { label: 'Citation Lock', value: 'Every extracted claim tied to its exact primary URL' },
+  { label: 'Safety Filtering', value: 'Strict filtering for harassment, hate & defamation' },
+  { label: 'Publishing Control', value: 'Staged as unpublished draft until human editor approval' },
+  { label: 'Link-Rot Protection', value: 'Automated Internet Archive Wayback Machine snapshot' },
 ];
 
 export function CharterPage() {
@@ -208,7 +208,7 @@ export function CharterPage() {
           </div>
           <div className="p-4">
             <dt className="text-xs font-medium text-[var(--text-secondary)]">
-              Official Response SLA
+              Response Review Window
             </dt>
             <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--accent-blue)]">
               48 Hours
@@ -444,7 +444,7 @@ export function CharterPage() {
           <aside className="lg:col-span-5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
             <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-3 text-xs font-semibold text-[var(--text-primary)]">
               <ShieldCheck className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
-              <span>Deterministic Pipeline Parameters</span>
+              <span>Editorial Safeguard Standards</span>
             </div>
             <dl className="divide-y divide-[var(--border-hairline)] text-xs">
               {AI_ENGINE_SPECS.map((spec) => (

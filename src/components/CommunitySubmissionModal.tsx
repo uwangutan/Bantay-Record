@@ -72,7 +72,7 @@ export function CommunitySubmissionModal({
 
     if (!isValidHttpsUrl(trimmedUrl)) {
       setError(
-        'Mandatory URL Gate: Submissions without a valid public https:// primary source URL are blocked to prevent unverified commentary.'
+        'Primary Source Required: Submissions without a valid public https:// source link cannot be accepted to keep all records verifiable.'
       );
       return;
     }
@@ -93,7 +93,7 @@ export function CommunitySubmissionModal({
     setSubmitting(false);
 
     if (!res.ok) {
-      setError(res.error || 'Submission blocked by URL-gate validation.');
+      setError(res.error || 'Please provide a valid public https:// primary source URL.');
       return;
     }
 
@@ -119,7 +119,7 @@ export function CommunitySubmissionModal({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>
             <p className="text-xs font-medium text-[var(--text-secondary)]">
-              Anti-Brigading Evidence-Gated Intake · Zero Star Ratings or Open Comments
+              Source-Verified Public Submission · No Star Ratings or Open Comments
             </p>
             <h2
               id="community-modal-title"

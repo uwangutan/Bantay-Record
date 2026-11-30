@@ -51,8 +51,8 @@ export function Footer() {
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
               Public officials, candidates, and legal counsel may submit lifted COA notices,
-              dismissed case clearances, or Right-of-Reply statements for 48-hour dossier review
-              under RA 10175 Safe Harbor standards.
+              dismissed case clearances, or Right-of-Reply statements for 48-hour review under our
+              neutral attribution standards.
             </p>
             <a
               href="mailto:records@domain.ph?subject=Official%20Response%20%2F%20Record%20Clarification"
@@ -68,10 +68,10 @@ export function Footer() {
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--status-verified)] shrink-0" aria-hidden="true" />
             <span>
-              Strict Attribution Rule · Wayback Machine Snapshot Archiving · Human Editorial Lock
+              Direct Source Attribution · Wayback Machine Archiving · Human Editorial Review
             </span>
           </div>
-          <p className="tabular-nums">May 8, 2028 Elections · Cebu Province &amp; National Pilot</p>
+          <p className="tabular-nums">May 8, 2028 Elections · Cebu Province &amp; National Coverage</p>
         </div>
       </div>
     </footer>

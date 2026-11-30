@@ -23,7 +23,7 @@ import type { BallotLookupResult, Candidate, LocationBarangay } from '../types';
 
 type CandidateFilter = 'all' | 'incumbent' | 'challenger';
 
-const QUICK_PILOT_LOCATIONS: Array<{ id: string; label: string }> = [
+const QUICK_SAMPLE_LOCATIONS: Array<{ id: string; label: string }> = [
   { id: 'loc-cebu-lahug', label: 'Brgy. Lahug · Cebu City North' },
   { id: 'loc-cebu-guadalupe', label: 'Brgy. Guadalupe · Cebu City South' },
   { id: 'loc-talisay-lawaan1', label: 'Brgy. Lawaan I · Talisay City' },
@@ -111,7 +111,7 @@ function BallotBracket({
                     >
                       {cand.candidate_type === 'incumbent'
                         ? 'Incumbent Record'
-                        : 'Challenger (2-Tier Template)'}
+                        : 'First-Time Challenger'}
                     </span>
                     {isPinned && (
                       <>
@@ -190,7 +190,7 @@ function BallotBracket({
                     ) : (
                       <>
                         <span>
-                          Tier 1 Public Registries:{' '}
+                          Public Registries:{' '}
                           <strong className="font-semibold text-[var(--text-primary)]">
                             {tier1Count}
                           </strong>{' '}
@@ -205,8 +205,8 @@ function BallotBracket({
                           }
                         >
                           {hasVerifiedOrg
-                            ? 'Tier 2 Verified Affiliation'
-                            : 'Tier 2 Candidate-Submitted Platform'}
+                            ? 'Verified Affiliation'
+                            : 'Candidate-Submitted Platform'}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>No prior public office COA/legislative record</span>
@@ -381,7 +381,7 @@ export function HomePage() {
           <span aria-hidden="true">·</span>
           <span>May 8, 2028 Philippine Elections</span>
           <span aria-hidden="true">·</span>
-          <span>Hybrid V1 Scope: Cebu Province + Top National Races</span>
+          <span>Coverage: Cebu Province &amp; National Races</span>
         </div>
 
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -423,7 +423,7 @@ export function HomePage() {
               <span>records@domain.ph</span>
             </a>
             <span aria-hidden="true">·</span>
-            <span>48-hour Right-of-Reply &amp; COA/Ombudsman clearance SLA (RA 10175)</span>
+            <span>48-hour Right-of-Reply &amp; clearance review (RA 10175)</span>
           </div>
           <Link
             to="/charter"
@@ -442,7 +442,7 @@ export function HomePage() {
                 htmlFor="barangay-search"
                 className="block text-xs font-semibold text-[var(--text-primary)]"
               >
-                Search Barangay, City/Municipality, or District (Cebu Pilot)
+                Search Barangay, City/Municipality, or District (Cebu)
               </label>
               <div className="relative mt-1.5">
                 <Search
@@ -489,9 +489,9 @@ export function HomePage() {
                 >
                   {locationResults.length === 0 ? (
                     <li className="px-3.5 py-3 text-xs text-[var(--text-secondary)]">
-                      No Cebu pilot barangays match &ldquo;{searchQuery}&rdquo;. V1 covers Cebu
-                      Province and National races; additional provinces expand ahead of the Nov 2028
-                      BSKE.
+                      No Cebu barangays match &ldquo;{searchQuery}&rdquo;. Current coverage includes
+                      Cebu Province and National races, with additional provinces expanding ahead of
+                      the Nov 2028 BSKE.
                     </li>
                   ) : (
                     locationResults.map((loc) => (
@@ -523,7 +523,7 @@ export function HomePage() {
               {/* Quick Sample Cebu Barangays */}
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
                 <span>Quick select:</span>
-                {QUICK_PILOT_LOCATIONS.map((item) => {
+                {QUICK_SAMPLE_LOCATIONS.map((item) => {
                   const active = selectedLocationId === item.id;
                   return (
                     <button
@@ -577,7 +577,7 @@ export function HomePage() {
               </div>
               <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
                 {candidateFilter === 'challenger'
-                  ? 'Showing 2-Tier Challenger Accountability profiles only.'
+                  ? 'Showing first-time challenger profiles (public registries & platforms).'
                   : candidateFilter === 'incumbent'
                   ? 'Showing officials with COA, legislative, or LGU records.'
                   : 'Compare sitting officials and first-time challengers separately.'}
@@ -776,12 +776,12 @@ export function HomePage() {
         </div>
       )}
 
-      {/* RA 10175 Official Response Channel & Anti-Brigading Safeguards */}
+      {/* Official Response Channel & Source-Verified Community Safeguards */}
       <section className="grid grid-cols-1 gap-6 border-t border-[var(--border-hairline)] pt-8 md:grid-cols-2">
         <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
             <Scale className="h-4 w-4 text-[var(--accent-blue)] shrink-0" aria-hidden="true" />
-            <span>Right of Reply &amp; RA 10175 Safe Harbor</span>
+            <span>Right of Reply &amp; Fair-Report Standards (RA 10175)</span>
           </div>
           <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             Official Response &amp; Dispute Channel
@@ -812,16 +812,16 @@ export function HomePage() {
         <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
             <CheckCircle2 className="h-4 w-4 text-[var(--status-verified)] shrink-0" aria-hidden="true" />
-            <span>Evidence-Gated Community Participation</span>
+            <span>Source-Backed Community Participation</span>
           </div>
           <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-            URL-Gated Corrections &amp; Zero Star Ratings
+            Source-Verified Corrections &amp; Zero Star Ratings
           </h2>
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            Open comment threads and 1–5 star ratings are excluded to block coordinated brigading.
-            Citizens may propose missing public records or factual corrections only with a
-            verifiable <span className="font-mono text-xs">https://</span> primary source URL and a
-            neutral summary under 280 characters for human Editorial Desk verification.
+            Open comment threads and 1–5 star ratings are excluded to prevent coordinated spam and
+            harassment. Citizens may propose missing public records or factual corrections only with
+            a verifiable <span className="font-mono text-xs">https://</span> primary source URL and
+            a neutral summary under 280 characters for Editorial Desk review.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button

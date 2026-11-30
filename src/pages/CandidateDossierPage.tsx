@@ -150,7 +150,7 @@ function DossierRecordRow({
             </span>
             <span className="font-mono text-[11px] tabular-nums text-[var(--status-verified)]">
               {item.official_response.verified_within_48h
-                ? `Appended within 48h SLA · ${item.official_response.submitted_at}`
+                ? `Reviewed within 48h · ${item.official_response.submitted_at}`
                 : item.official_response.submitted_at}
             </span>
           </div>
@@ -351,10 +351,10 @@ function ShareSummaryCardModal({
           .filter(Boolean)
           .join('\n')
       : [
-          `BANTAYRECORD — 2-TIER CHALLENGER ACCOUNTABILITY`,
+          `BANTAYRECORD — CHALLENGER PUBLIC RECORD`,
           `${candidate.full_name} (${candidate.ballot_name})`,
           `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
-          `Tier 1 Public Registries: ${
+          `Public Registries: ${
             candidate.challenger_records?.filter((r) => r.tier === 1).length ?? 0
           } verified`,
           `Verified by ${candidate.verified_by_desk} — ${candidate.last_verified_at}`,
@@ -470,11 +470,11 @@ function ShareSummaryCardModal({
             ) : (
               <>
                 <div>
-                  <p className="text-[11px] text-[var(--text-secondary)]">Template</p>
-                  <p className="font-mono font-bold text-[var(--text-primary)]">2-Tier</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Profile</p>
+                  <p className="font-mono font-bold text-[var(--text-primary)]">Challenger</p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[var(--text-secondary)]">Tier 1 Records</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Public Registries</p>
                   <p className="font-mono font-bold text-[var(--text-primary)]">
                     {candidate.challenger_records?.filter((r) => r.tier === 1).length ?? 0}
                   </p>
@@ -834,8 +834,8 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             <p className="mt-1.5 font-mono text-xs text-[var(--text-secondary)]">
               {candidate.ballot_name} ·{' '}
               {isChallenger
-                ? '2-Tier Challenger Accountability Template'
-                : '4-Section Standardized Incumbent Dossier'}
+                ? 'Challenger Registry & Platform Dossier'
+                : 'Public Office Record Dossier'}
             </p>
           </div>
 
@@ -972,14 +972,14 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
               <div>
                 <p className="text-xs text-[var(--text-secondary)]">Evaluation Standard</p>
                 <p className="mt-1 font-display text-lg font-bold text-[var(--text-primary)]">
-                  2-Tier Fairness
+                  Registry + Platform
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)]">
                   Separates registries from bio
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[var(--text-secondary)]">Tier 1 Public Registries</p>
+                <p className="text-xs text-[var(--text-secondary)]">Public Registries</p>
                 <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--accent-blue)]">
                   {tier1Records.length}
                 </p>
@@ -988,7 +988,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[var(--text-secondary)]">Tier 2 Verified Org</p>
+                <p className="text-xs text-[var(--text-secondary)]">Verified Affiliations</p>
                 <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--status-verified)]">
                   {
                     tier2Records.filter(
@@ -1036,10 +1036,10 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           ) : (
             <>
               <a href="#tier-1-baseline" className="text-[var(--accent-blue)] hover:underline">
-                Tier 1. Public-Record Baseline ({tier1Records.length})
+                01. Public-Record Baseline ({tier1Records.length})
               </a>
               <a href="#tier-2-platform" className="text-[var(--accent-blue)] hover:underline">
-                Tier 2. Candidate Platform &amp; Affiliations (
+                02. Candidate Platform &amp; Affiliations (
                 {tier2Records.length + challengerItems.length})
               </a>
               <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
@@ -1329,7 +1329,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                   Strictly attributed COA audit findings, Ombudsman/court resolutions &amp; Right of
-                  Reply (RA 10175 Safe Harbor)
+                  Reply statements
                 </p>
               </div>
               <a
@@ -1366,12 +1366,12 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
         <div className="space-y-8">
           <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-xs leading-relaxed text-[var(--text-secondary)]">
             <span className="font-semibold text-[var(--text-primary)]">
-              Why This Profile Uses the 2-Tier Challenger Accountability Template:{' '}
+              How Challengers Are Evaluated:{' '}
             </span>
-            First-time challengers lack prior COA audit reports or legislative voting logs. To
-            prevent incumbent–challenger asymmetry without endorsing unverified claims, BantayRecord
-            strictly separates editor-compiled public registries (Tier 1) from self-submitted
-            platforms and verified institutional affiliations (Tier 2).
+            First-time challengers do not have prior public-office COA audit reports or legislative
+            voting logs. To provide fair context without endorsing unverified claims, BantayRecord
+            separates editor-compiled public registries from candidate-submitted platforms and
+            verified institutional affiliations.
           </div>
 
           <section
@@ -1380,7 +1380,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           >
             <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                Tier 1. Public-Record Baseline (Editor-Compiled)
+                01. Public-Record Baseline (Editor-Compiled)
               </h2>
               <span className="text-xs text-[var(--text-secondary)]">
                 COMELEC COC · SEC/DTI Registries · PRC/IBP Licenses · Public Court Checks
@@ -1388,7 +1388,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             </div>
             {tier1Records.length === 0 ? (
               <p className="pt-4 text-xs text-[var(--text-secondary)]">
-                Tier 1 public registry entries are currently under editorial verification.
+                Public registry entries are currently under editorial verification.
               </p>
             ) : (
               <div className="divide-y divide-[var(--border-hairline)]">
@@ -1406,7 +1406,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  Tier 2. Candidate-Submitted Platform &amp; Credential Verification
+                  02. Candidate-Submitted Platform &amp; Credential Verification
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                   Self-submitted pledges are explicitly labeled; organizational roles earn a{' '}
@@ -1418,7 +1418,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
               </div>
               <a
                 href={`mailto:records@domain.ph?subject=${encodeURIComponent(
-                  `Challenger Tier 2 Platform / Affiliation — ${candidate.full_name}`
+                  `Challenger Platform / Affiliation — ${candidate.full_name}`
                 )}`}
                 className="inline-flex min-h-[36px] items-center gap-1.5 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)] sm:self-auto"
               >
@@ -1429,7 +1429,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
 
             {tier2Records.length === 0 && challengerItems.length === 0 ? (
               <p className="text-xs text-[var(--text-secondary)]">
-                No Tier 2 platform or affiliation filings submitted yet.
+                No candidate platform or affiliation filings submitted yet.
               </p>
             ) : (
               <div className="divide-y divide-[var(--border-hairline)]">
@@ -1461,7 +1461,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             </div>
             {audits.length === 0 ? (
               <p className="pt-4 text-xs text-[var(--text-secondary)]">
-                No prior public office COA audits apply; see Tier 1 public court and COMELEC COC
+                No prior public office COA audits apply; see the public court and COMELEC COC
                 baseline disclosures above.
               </p>
             ) : (
