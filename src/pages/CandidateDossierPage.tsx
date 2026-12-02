@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
 import { explainCivicTerm, getCandidateBySlug, resolveWaybackUrl } from '../lib/api';
+import { getCandidateElectionMeta } from '../lib/electionCycle';
 import { Link } from '../lib/router';
 import type {
   ArchivedSource,
@@ -393,6 +394,7 @@ function ShareSummaryCardModal({
   const officialResponseCount = candidate.dossier_items.filter((i) =>
     Boolean(i.official_response)
   ).length;
+  const electionMeta = getCandidateElectionMeta(candidate);
 
   const summaryBlock =
     candidate.candidate_type === 'incumbent'
@@ -400,6 +402,7 @@ function ShareSummaryCardModal({
           `BANTAYRECORD — PUBLIC RECORD NUTRITION LABEL`,
           `${candidate.full_name} (${candidate.ballot_name})`,
           `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
+          `Election: ${electionMeta.electionLabel}`,
           `Promises Completed: ${candidate.summary_metrics.promises_completed}/${candidate.summary_metrics.promises_total}`,
           `Projects: ${candidate.summary_metrics.projects_completed} completed, ${candidate.summary_metrics.projects_active} active`,
           `Active COA Audit Flags: ${candidate.summary_metrics.coa_flags_count}`,
@@ -419,6 +422,7 @@ function ShareSummaryCardModal({
           `BANTAYRECORD — CHALLENGER PUBLIC RECORD`,
           `${candidate.full_name} (${candidate.ballot_name})`,
           `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
+          `Election: ${electionMeta.electionLabel}`,
           `Public Registries: ${
             candidate.challenger_records?.filter((r) => r.tier === 1).length ?? 0
           } verified`,
@@ -501,6 +505,9 @@ function ShareSummaryCardModal({
             </p>
             <p className="font-mono text-xs text-[var(--text-secondary)]">
               {candidate.office_sought} · {candidate.party_or_coalition}
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              {electionMeta.shortLabel}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2 border-y border-[var(--border-hairline)] py-3 text-xs tabular-nums">
@@ -788,6 +795,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
 
   const { candidate } = data;
   const isChallenger = candidate.candidate_type === 'challenger';
+  const electionMeta = getCandidateElectionMeta(candidate);
 
   const promises = candidate.dossier_items.filter((i) => i.section_type === 'promise');
   const projects = candidate.dossier_items.filter((i) => i.section_type === 'project');
@@ -915,6 +923,10 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
               {isChallenger
                 ? 'Challenger Registry & Platform Dossier'
                 : 'Public Office Record Dossier'}
+              <span aria-hidden="true"> · </span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {electionMeta.electionLabel}
+              </span>
             </p>
           </div>
 

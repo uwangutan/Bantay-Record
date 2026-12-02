@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getAllPublishedCandidates, resolveWaybackUrl } from '../lib/api';
+import { getCandidateElectionMeta } from '../lib/electionCycle';
 import { Link } from '../lib/router';
 import type { Candidate, DossierItem, DossierStatusBadge } from '../types';
 
@@ -32,25 +33,25 @@ const RACE_PRESETS: RacePreset[] = [
   {
     id: 'cebu-gov',
     label: 'Cebu Governor Race',
-    subtitle: 'Incumbent Term vs. 2025 Challenger Winner',
+    subtitle: 'May 12, 2025 Race (Completed) · Incumbent vs. Winner',
     slugs: ['gwendolyn-garcia', 'pamela-baricuatro'],
   },
   {
     id: 'cebu-city-mayor',
     label: 'Cebu City Mayor Race',
-    subtitle: 'Former Mayor vs. 2025 Challenger Winner',
+    subtitle: 'May 12, 2025 Race (Completed) · Incumbent vs. Winner',
     slugs: ['raymond-alvin-garcia', 'nestor-archival'],
   },
   {
     id: 'district-reps',
     label: 'Cebu District Representatives',
-    subtitle: 'Cebu 1st District vs. Cebu City North',
+    subtitle: 'May 12, 2025 Winners (Completed) · 2025–2028 Term',
     slugs: ['rhea-gullas', 'rachel-del-mar'],
   },
   {
     id: 'national',
     label: 'National Contenders',
-    subtitle: 'Senatorial Incumbent & Independent Challenger',
+    subtitle: '2022–2028 Incumbent & May 2025 Challenger (Completed)',
     slugs: ['risa-hontiveros', 'heidi-mendoza'],
   },
 ];
@@ -214,7 +215,7 @@ function CompareShareModal({
       return [
         `\n• ${c.full_name} (${c.office_sought} · ${
           c.candidate_type === 'incumbent' ? 'Incumbent' : 'Challenger'
-        })`,
+        } · ${getCandidateElectionMeta(c).shortLabel})`,
         `  Promises tracked: ${c.summary_metrics.promises_completed}/${c.summary_metrics.promises_total} (${promises.length} itemized) | Projects: ${c.summary_metrics.projects_completed} done, ${c.summary_metrics.projects_active} active (${projects.length} itemized) | Active COA Flags: ${c.summary_metrics.coa_flags_count} (${audits.length} audit entries)`,
         `  Verified ${c.last_verified_at}: ${origin}/candidate/${c.slug}`,
       ].join('\n');
@@ -552,6 +553,9 @@ export function ComparePage() {
                       </Link>
                       <p className="text-sm font-normal text-[var(--text-secondary)]">
                         {cand.office_sought} · {cand.party_or_coalition}
+                      </p>
+                      <p className="text-xs font-normal text-[var(--text-secondary)]">
+                        {getCandidateElectionMeta(cand).shortLabel}
                       </p>
                       <p className="inline-flex items-center gap-1 text-xs font-medium text-[var(--status-verified)]">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

@@ -17,6 +17,7 @@ import {
   getBallotForLocation,
   searchLocations,
 } from '../lib/api';
+import { getCandidateElectionMeta } from '../lib/electionCycle';
 import { Link, useRouter } from '../lib/router';
 import type { BallotLookupResult, Candidate, LocationBarangay } from '../types';
 
@@ -77,6 +78,7 @@ function BallotBracket({
             const isPinned = activeCampaignMode && cand.is_active_campaign_pinned;
             const tier1Count =
               cand.challenger_records?.filter((r) => r.tier === 1).length ?? 0;
+            const electionMeta = getCandidateElectionMeta(cand);
 
             return (
               <div
@@ -121,7 +123,7 @@ function BallotBracket({
                     )}
                   </div>
 
-                  {/* Row 2: Candidate Name - large, clear headline without duplicate ballot moniker */}
+                  {/* Row 2: Candidate Name & Election Cycle */}
                   <div>
                     <h3 className="font-display text-lg font-bold text-[var(--text-primary)] sm:text-xl">
                       <Link
@@ -131,6 +133,9 @@ function BallotBracket({
                         {cand.full_name}
                       </Link>
                     </h3>
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                      {electionMeta.shortLabel}
+                    </p>
                   </div>
 
                   {/* Row 3: Nutrition Label Metrics in comfortable text-sm */}
@@ -351,6 +356,13 @@ export function HomePage() {
             </h1>
             <p className="max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">
               Enter your Barangay, City, or a Candidate&rsquo;s name to view verified public records on your ballot.
+            </p>
+            <p className="text-sm text-[var(--text-secondary)]">
+              <strong className="font-semibold text-[var(--text-primary)]">
+                May 12, 2025 Elections (Completed)
+              </strong>
+              <span aria-hidden="true"> · </span>
+              <span>Next National &amp; Local Elections: May 8, 2028</span>
             </p>
           </div>
 
@@ -728,7 +740,7 @@ export function HomePage() {
           <BallotBracket
             id="bracket-national"
             title="01. National Positions"
-            subtitle="President, Vice President & Senators"
+            subtitle="President, Vice President & Senators · May 12, 2025 Race (Completed) & 2028 Cycle"
             candidates={ballot.national}
             activeCampaignMode={activeCampaignMode}
             candidateFilter={candidateFilter}
@@ -737,7 +749,7 @@ export function HomePage() {
           <BallotBracket
             id="bracket-provincial"
             title="02. Provincial Leadership"
-            subtitle={`${ballot.location?.province ?? 'Cebu'} Province`}
+            subtitle={`${ballot.location?.province ?? 'Cebu'} Province · May 12, 2025 Race (Completed)`}
             candidates={ballot.provincial}
             activeCampaignMode={activeCampaignMode}
             candidateFilter={candidateFilter}
@@ -746,7 +758,7 @@ export function HomePage() {
           <BallotBracket
             id="bracket-district"
             title="03. Congressional District Representative"
-            subtitle={ballot.location?.congressional_district ?? 'District Ballot'}
+            subtitle={`${ballot.location?.congressional_district ?? 'District Ballot'} · May 12, 2025 Race (Completed)`}
             candidates={ballot.district}
             activeCampaignMode={activeCampaignMode}
             candidateFilter={candidateFilter}
@@ -755,7 +767,7 @@ export function HomePage() {
           <BallotBracket
             id="bracket-municipal"
             title="04. City / Municipal Mayoral Race"
-            subtitle={ballot.location?.city_municipality ?? 'Local Government Unit'}
+            subtitle={`${ballot.location?.city_municipality ?? 'Local Government Unit'} · May 12, 2025 Race (Completed)`}
             candidates={ballot.municipal}
             activeCampaignMode={activeCampaignMode}
             candidateFilter={candidateFilter}

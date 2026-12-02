@@ -420,15 +420,14 @@ export function HowToPage() {
             <div className="space-y-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4">
               <div className="flex items-center gap-2 font-display text-sm font-bold text-[var(--text-primary)]">
                 <Layers className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
-                <span>2. Incumbent vs. Challenger Filters</span>
+                <span>2. Incumbent vs. Challenger &amp; Election Dates</span>
               </div>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Use the filter tabs at the top of the ballot to easily isolate candidates:
+                Each race shows its election date and status (such as <strong className="text-[var(--text-primary)]">May 12, 2025 (Completed)</strong> or <strong className="text-[var(--text-primary)]">Next Election: May 8, 2028</strong>) so you know whether voting has finished:
               </p>
               <ul className="text-xs text-[var(--text-secondary)] space-y-1.5 list-disc pl-4">
-                <li><strong className="text-[var(--text-primary)]">All Tracks:</strong> Shows every official candidate.</li>
-                <li><strong className="text-[var(--text-primary)]">Incumbents Only:</strong> Shows candidates currently holding public office with a legislative or executive track record.</li>
-                <li><strong className="text-[var(--text-primary)]">Challengers Only:</strong> Shows first-time contenders evaluated on their professional background and policy proposals.</li>
+                <li><strong className="text-[var(--text-primary)]">Incumbent:</strong> Already held that public office going into the race, so their record includes past promises, budgets, and COA audits.</li>
+                <li><strong className="text-[var(--text-primary)]">Challenger:</strong> Ran to win the seat for the first time (including May 2025 winners now serving their 2025–2028 term).</li>
               </ul>
             </div>
           </div>
@@ -492,13 +491,13 @@ export function HowToPage() {
                 ⑥ Gwendolyn F. Garcia
               </h3>
               <p className="text-sm text-[var(--text-secondary)]">
-                Public Office Record Dossier
+                Public Office Record Dossier · <strong className="font-medium text-[var(--text-primary)]">⑦ May 12, 2025 Election (Completed)</strong>
               </p>
             </div>
 
             <div className="inline-flex items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-surface)] px-3 py-1 text-xs sm:text-sm font-semibold text-[var(--status-verified)]">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>⑦ Verified December 2025</span>
+              <span>⑧ Verified December 2025</span>
             </div>
           </div>
 
@@ -546,8 +545,15 @@ export function HowToPage() {
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1 sm:col-span-2">
-              <p className="font-bold text-[var(--text-primary)]">⑦ Last Verified Date</p>
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
+              <p className="font-bold text-[var(--text-primary)]">⑦ Election Date &amp; Status</p>
+              <p className="text-[var(--text-secondary)]">
+                Shows the exact election date and whether the race is already completed (such as May 12, 2025) or upcoming (May 8, 2028).
+              </p>
+            </div>
+
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
+              <p className="font-bold text-[var(--text-primary)]">⑧ Last Verified Date</p>
               <p className="text-[var(--text-secondary)]">
                 The date our research desk last checked primary sources, court filings, and COA audits for this candidate.
               </p>
