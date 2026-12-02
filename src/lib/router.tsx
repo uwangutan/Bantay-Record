@@ -57,12 +57,16 @@ export function Link({
   children,
   onClick,
   ariaCurrent,
+  ariaLabel,
+  title,
 }: {
   to: string;
   className?: string;
   children: React.ReactNode;
   onClick?: () => void;
   ariaCurrent?: 'page' | undefined;
+  ariaLabel?: string;
+  title?: string;
 }) {
   const { navigate } = useRouter();
 
@@ -76,7 +80,14 @@ export function Link({
   };
 
   return (
-    <a href={to} onClick={handleClick} className={className} aria-current={ariaCurrent}>
+    <a
+      href={to}
+      onClick={handleClick}
+      className={className}
+      aria-current={ariaCurrent}
+      aria-label={ariaLabel}
+      title={title}
+    >
       {children}
     </a>
   );

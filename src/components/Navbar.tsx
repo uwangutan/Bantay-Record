@@ -1,4 +1,4 @@
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Lock, Menu, Moon, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRouter } from '../lib/router';
 import { useTheme } from '../lib/theme';
@@ -8,7 +8,6 @@ const NAV_ITEMS = [
   { label: 'Compare', to: '/compare' },
   { label: 'Charter', to: '/charter' },
   { label: 'User Guide', to: '/guide' },
-  { label: 'Editorial Desk', to: '/admin/desk' },
 ];
 
 export function Navbar() {
@@ -22,6 +21,8 @@ export function Navbar() {
     return pathname.startsWith(to);
   };
 
+  const isDeskActive = pathname.startsWith('/admin/desk');
+
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-colors duration-200">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-8 px-4 sm:px-6">
@@ -34,7 +35,7 @@ export function Navbar() {
           BantayRecord
         </Link>
 
-        {/* Zone 2: 4 concise single-line navigation links */}
+        {/* Zone 2: 4 concise single-line public navigation links */}
         <nav
           aria-label="Primary navigation"
           className="hidden md:flex items-center gap-6 text-sm font-medium"
@@ -58,8 +59,24 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Zone 3: Single primary action (Theme Switch) + mobile menu toggle */}
+        {/* Zone 3: Theme Switch, discreet staff Desk link & mobile menu toggle */}
         <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/admin/desk"
+            ariaCurrent={isDeskActive ? 'page' : undefined}
+            ariaLabel="Editorial Desk (Restricted Staff Access)"
+            title="Editorial Desk (Staff Access)"
+            onClick={() => setMobileOpen(false)}
+            className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-blue)] ${
+              isDeskActive
+                ? 'border-[var(--accent-blue)] bg-[var(--bg-primary)] text-[var(--accent-blue)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-hairline)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Editorial Desk</span>
+          </Link>
+
           <button
             type="button"
             onClick={toggleTheme}

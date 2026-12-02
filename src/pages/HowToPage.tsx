@@ -365,17 +365,18 @@ export function HowToPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Link to="/admin/desk" className="font-display text-base font-bold text-[var(--text-primary)] hover:text-[var(--accent-blue)]">
-                  5. Editorial Desk
+                  Staff Access: Editorial Desk
                 </Link>
                 <span className="font-mono text-[11px] text-[var(--accent-blue)]">/admin/desk</span>
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)] max-w-2xl">
-                The restricted verification workspace for accredited non-partisan researchers. Public signup
-                is disabled; all updates require 2-factor authentication and editorial review before going live.
+                A restricted verification workspace for accredited non-partisan researchers, accessible discreetly
+                via the lock icon beside the theme toggle or in the footer. Public signup is disabled; all
+                updates require 2-factor authentication and editorial review before going live.
               </p>
             </div>
             <Link to="/admin/desk" className="inline-flex min-h-[36px] items-center gap-1 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:border-[var(--accent-blue)]">
-              <span>Open Desk</span>
+              <span>Staff Login</span>
               <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </Link>
           </div>

@@ -1,4 +1,4 @@
-import { Mail, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, ShieldCheck } from 'lucide-react';
 import { Link } from '../lib/router';
 
 export function Footer() {
@@ -41,11 +41,6 @@ export function Footer() {
                   User Guide &amp; Civic Handbook
                 </Link>
               </li>
-              <li>
-                <Link to="/admin/desk" className="hover:text-[var(--accent-blue)] hover:underline">
-                  Editorial Desk Queue
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -75,9 +70,16 @@ export function Footer() {
               Direct Source Attribution · Wayback Machine Archiving · Human Editorial Review
             </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Verified Public Records &amp; Wayback Citations
-          </p>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
+            <span>Verified Public Records &amp; Wayback Citations</span>
+            <Link
+              to="/admin/desk"
+              className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] hover:underline"
+            >
+              <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Staff Desk</span>
+            </Link>
+          </div>
         </div>
       </div>
     </footer>
