@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { label: 'Ballot Finder', to: '/' },
   { label: 'Compare', to: '/compare' },
   { label: 'Charter', to: '/charter' },
+  { label: 'User Guide', to: '/guide' },
   { label: 'Editorial Desk', to: '/admin/desk' },
 ];
 
@@ -17,6 +18,7 @@ export function Navbar() {
 
   const isActive = (to: string) => {
     if (to === '/') return pathname === '/';
+    if (to === '/guide') return pathname === '/guide' || pathname === '/how-to';
     return pathname.startsWith(to);
   };
 

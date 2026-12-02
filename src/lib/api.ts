@@ -328,3 +328,26 @@ export async function decideCommunitySubmission(
     body: JSON.stringify({ decision, reviewer_note }),
   });
 }
+
+export async function explainCivicTerm(params: {
+  text: string;
+  context?: string;
+  mode?: 'term' | 'incident';
+}): Promise<{ ok: boolean; explanation: string; source: 'glossary' | 'ai' | 'fallback' }> {
+  try {
+    return await fetchJson<{ ok: boolean; explanation: string; source: 'glossary' | 'ai' | 'fallback' }>(
+      '/api/explain',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      }
+    );
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      explanation: err instanceof Error ? err.message : 'Unable to generate explanation.',
+      source: 'fallback',
+    };
+  }
+}

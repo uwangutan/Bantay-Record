@@ -8,17 +8,20 @@ import {
   ExternalLink,
   FileCheck2,
   FilePlus2,
+  HelpCircle,
+  Loader2,
   Mail,
   Pin,
   RotateCcw,
   Scale,
   Share2,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
-import { getCandidateBySlug, resolveWaybackUrl } from '../lib/api';
+import { explainCivicTerm, getCandidateBySlug, resolveWaybackUrl } from '../lib/api';
 import { Link } from '../lib/router';
 import type {
   ArchivedSource,
@@ -64,6 +67,33 @@ function DossierRecordRow({
   item: DossierItem;
   onFlagCorrection: (section: DossierSectionType, title: string) => void;
 }) {
+  const [simplified, setSimplified] = useState<string | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+
+  const handleToggleSummary = async () => {
+    if (showSummary) {
+      setShowSummary(false);
+      return;
+    }
+    setShowSummary(true);
+    if (!simplified) {
+      setLoadingSummary(true);
+      try {
+        const res = await explainCivicTerm({
+          text: item.factual_summary,
+          context: `${item.title} (${item.status_badge})`,
+          mode: 'incident',
+        });
+        setSimplified(res.explanation);
+      } catch {
+        setSimplified(item.factual_summary);
+      } finally {
+        setLoadingSummary(false);
+      }
+    }
+  };
+
   return (
     <article id={`item-${item.id}`} className="scroll-mt-24 py-5 space-y-3 first:pt-2 last:pb-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -133,6 +163,35 @@ function DossierRecordRow({
       <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
         {item.factual_summary}
       </p>
+
+      {/* Incident Plain-Language AI Summary Feature */}
+      <div className="pt-0.5">
+        <button
+          type="button"
+          onClick={handleToggleSummary}
+          className="inline-flex min-h-[30px] items-center gap-1.5 rounded text-xs font-semibold text-[var(--accent-blue)] hover:underline cursor-pointer"
+          aria-expanded={showSummary}
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+          <span>{showSummary ? 'Hide Plain Summary' : 'Explain in Simple Terms'}</span>
+          {loadingSummary && <Loader2 className="h-3 w-3 animate-spin text-[var(--accent-blue)]" aria-hidden="true" />}
+        </button>
+
+        {showSummary && (
+          <div className="mt-2 max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 text-xs leading-relaxed space-y-1 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1 font-semibold text-[var(--text-primary)]">
+                <Sparkles className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
+                <span>Plain Language Summary (Jargon-Free)</span>
+              </span>
+              <span className="font-mono text-[10px] text-[var(--text-secondary)]">AI-Assisted</span>
+            </div>
+            <p className="text-[var(--text-secondary)]">
+              {loadingSummary ? 'Generating concise, plain-language summary...' : simplified}
+            </p>
+          </div>
+        )}
+      </div>
 
       {item.context_note && (
         <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -779,6 +838,14 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)]"
           >
             <span>Compare Seat</span>
+          </Link>
+
+          <Link
+            to="/guide#dossier-headers"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)]"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
+            <span>User Guide: Headers</span>
           </Link>
 
           <button

@@ -18,6 +18,9 @@ const CharterPage = lazy(() =>
 const EditorialDeskPage = lazy(() =>
   import('./pages/EditorialDeskPage').then((m) => ({ default: m.EditorialDeskPage }))
 );
+const HowToPage = lazy(() =>
+  import('./pages/HowToPage').then((m) => ({ default: m.HowToPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -63,6 +66,13 @@ function RouteSwitch() {
     return (
       <Suspense fallback={<RouteLoadingFallback />}>
         <EditorialDeskPage />
+      </Suspense>
+    );
+  }
+  if (pathname === '/how-to' || pathname === '/guide') {
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <HowToPage />
       </Suspense>
     );
   }

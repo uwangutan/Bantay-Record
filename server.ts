@@ -424,6 +424,34 @@ const VALID_BADGES: DossierStatusBadge[] = [
   'Candidate-Submitted',
 ];
 
+const BUILTIN_CIVIC_GLOSSARY: Record<string, string> = {
+  coa: 'The Commission on Audit (COA) is the independent constitutional agency in the Philippines that audits and examines all government spending and revenues.',
+  'commission on audit': 'The Commission on Audit (COA) is the independent constitutional agency in the Philippines that audits and examines all government spending and revenues.',
+  'notice of disallowance': 'A formal order from COA stating that a government expenditure was illegal, irregular, or unauthorized, ordering the officials involved to refund the money.',
+  nd: 'A Notice of Disallowance (ND) is an order from COA directing government officials to refund expenditures that violated procurement or budget laws.',
+  'audit observation memorandum': 'A preliminary inquiry letter from COA auditors asking an agency or official to explain an unusual transaction before deciding on formal disallowance.',
+  aom: 'An Audit Observation Memorandum (AOM) is a preliminary inquiry letter from COA auditors asking an office to clarify questioned transactions or missing documents.',
+  'notice of suspension': 'A temporary freeze by COA on a disbursement pending submission of missing receipts, contracts, or statutory clearances.',
+  ns: 'A Notice of Suspension (NS) is a temporary pause on an expense until missing documents are submitted.',
+  nssdc: 'A Notice of Settlement of Suspensions, Disallowances and Charges is an official clearance document from COA proving that a flagged expense has been fully refunded or resolved.',
+  'unliquidated cash advance': 'Government cash given to an official for travel or project expenses that has not yet been accounted for with official receipts and liquidation vouchers.',
+  malversation: 'The crime committed when a public officer misappropriates, misuses, or allows someone else to take public funds placed under their custody.',
+  gaa: 'The General Appropriations Act is the annual national budget law passed by Congress specifying the legal spending allocations of the Philippine government.',
+  'general appropriations act': 'The annual national budget law passed by Congress specifying the legal spending allocations of the Philippine government.',
+  aip: 'The Annual Investment Program is the yearly budget plan of a local government unit (city or province) specifying funded infrastructure and community projects.',
+  'annual investment program': 'The yearly budget plan of a local government unit (city or province) specifying funded infrastructure and community projects.',
+  tro: 'A Temporary Restraining Order is an emergency short-term court injunction halting a government action or bidding until a hearing takes place.',
+  'temporary restraining order': 'An emergency short-term court injunction halting a government action or bidding until a hearing takes place.',
+  ombudsman: 'The independent government constitutional office (Tanodbayan) tasked with investigating graft, corruption, and misconduct by public officials.',
+  sandiganbayan: 'The specialized Philippine anti-graft court that tries criminal corruption and plunder charges against high-ranking government officials.',
+  'right-of-reply': 'The fair-hearing principle allowing a candidate or official to attach their legal explanation, court dismissal, or clearance to an audit record.',
+  comelec: 'The Commission on Elections is the independent constitutional body that oversees, organizes, and enforces laws for all elections in the Philippines.',
+  'commission on elections': 'The independent constitutional body that oversees, organizes, and enforces laws for all elections in the Philippines.',
+  incumbent: 'An elected official currently holding the government office who is seeking re-election.',
+  challenger: 'A candidate running for public office who does not currently hold that seat.',
+  'pre-procurement conference': 'A mandatory government meeting under RA 9184 (Procurement Reform Act) where technical specs and bidding terms are finalized before opening a tender.',
+};
+
 async function createApp() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
@@ -496,6 +524,106 @@ async function createApp() {
 
   app.get('/api/charter', (_req, res) => {
     res.json(getCharterDataRepo());
+  });
+
+  // Civic Term & Incident AI Simplifier (Highlight-to-Explain + Plain Language Summary)
+  app.post('/api/explain', async (req, res) => {
+    try {
+      const rawText = String(req.body?.text ?? '').trim();
+      const rawContext = String(req.body?.context ?? '').trim();
+      const mode = req.body?.mode === 'incident' ? 'incident' : 'term';
+
+      if (!rawText) {
+        res.status(400).json({ error: 'Text parameter is required.' });
+        return;
+      }
+
+      const cleanText = sanitizePlainText(rawText, 500);
+      const cleanContext = sanitizePlainText(rawContext, 800);
+      const lookupKey = cleanText.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+
+      // Check fast in-memory glossary first for terms
+      if (mode === 'term' && BUILTIN_CIVIC_GLOSSARY[lookupKey]) {
+        res.json({
+          ok: true,
+          explanation: BUILTIN_CIVIC_GLOSSARY[lookupKey],
+          source: 'glossary',
+        });
+        return;
+      }
+
+      // If Gemini API Key is available, use gemini-2.5-flash for structured plain explanation
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (apiKey) {
+        try {
+          const ai = new GoogleGenAI({
+            apiKey,
+            httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+          });
+
+          const prompt =
+            mode === 'incident'
+              ? `You are an objective Philippine civic literacy assistant for everyday voters. Summarize the following public record incident in 1 or 2 plain, easy-to-understand sentences. Strip out complicated legal jargon (e.g., convert "Notice of Disallowance" or "Section 43 PD 1445" into what actually occurred). Keep it strictly factual, non-partisan, and neutral under RA 10175.
+
+Incident Text:
+"${cleanText}"
+${cleanContext ? `Context: "${cleanContext}"` : ''}`
+              : `You are an objective Philippine civic educator. Explain the following legal, budgetary, or government audit term in 1-2 simple sentences for ordinary Filipino voters. Keep it strictly factual, neutral, and clear.
+
+Term to explain:
+"${cleanText}"
+${cleanContext ? `Surrounding sentence: "${cleanContext}"` : ''}`;
+
+          const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt,
+            config: {
+              temperature: 0.2,
+              maxOutputTokens: 180,
+              safetySettings: [
+                {
+                  category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+                  threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+                },
+                {
+                  category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+                  threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+                },
+                {
+                  category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+                  threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+                },
+              ],
+            },
+          });
+
+          const explanation = sanitizePlainText(response.text?.trim() || '', 500);
+          if (explanation) {
+            res.json({
+              ok: true,
+              explanation,
+              source: 'ai',
+            });
+            return;
+          }
+        } catch (aiErr) {
+          console.warn('Gemini explain error, falling back:', aiErr);
+        }
+      }
+
+      // Resilient fallback explanation
+      let fallback = `"${cleanText}" is an official term used in Philippine public administration and audit records.`;
+      if (mode === 'incident') {
+        fallback = cleanText.length > 140 ? `${cleanText.slice(0, 137)}...` : cleanText;
+      }
+      res.json({
+        ok: true,
+        explanation: fallback,
+        source: 'fallback',
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Explanation failed.' });
+    }
   });
 
   // URL-Gated Community Submission Endpoint

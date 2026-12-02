@@ -425,12 +425,21 @@ export function HomePage() {
             <span aria-hidden="true">·</span>
             <span>48-hour Right-of-Reply &amp; clearance review (RA 10175)</span>
           </div>
-          <Link
-            to="/charter"
-            className="font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:underline shrink-0"
-          >
-            Read Editorial Charter &amp; Context Tags
-          </Link>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/guide"
+              className="font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:underline"
+            >
+              User Guide &rarr;
+            </Link>
+            <span aria-hidden="true" className="text-[var(--text-secondary)]">·</span>
+            <Link
+              to="/charter"
+              className="font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap hover:underline"
+            >
+              Editorial Charter
+            </Link>
+          </div>
         </div>
 
         {/* Search & Filter Toolbar */}

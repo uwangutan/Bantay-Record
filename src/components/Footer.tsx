@@ -38,6 +38,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/guide" className="hover:text-[var(--accent-blue)] hover:underline">
+                  User Guide &amp; Civic Handbook
+                </Link>
+              </li>
+              <li>
                 <Link to="/admin/desk" className="hover:text-[var(--accent-blue)] hover:underline">
                   Editorial Desk Queue
                 </Link>

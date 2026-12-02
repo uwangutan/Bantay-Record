@@ -1,5 +1,6 @@
 import React from 'react';
 import { Footer } from './Footer';
+import { HighlightToolbar } from './HighlightToolbar';
 import { Navbar } from './Navbar';
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-6 lg:py-10">
         {children}
       </main>
+      <HighlightToolbar />
       <Footer />
     </div>
   );
