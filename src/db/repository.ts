@@ -300,7 +300,7 @@ export async function getBallotRepo(
   }
 }
 
-export async function getAllPublishedCandidatesRepo(): Promise<Candidate[]> {
+export async function getAllPublishedCandidatesRepo(query?: string): Promise<Candidate[]> {
   try {
     await ensureDatabaseSeeded();
     const candRows = await db.select().from(candidates);
@@ -317,7 +317,16 @@ export async function getAllPublishedCandidatesRepo(): Promise<Candidate[]> {
       list.push(mapDossierItemRow(r));
       map.set(r.candidateId, list);
     }
-    return candRows.map((c) => mapCandidateRow(c, map.get(c.id) ?? []));
+    const all = candRows.map((c) => mapCandidateRow(c, map.get(c.id) ?? []));
+    const q = (query ?? '').trim().toLowerCase();
+    if (!q) return all;
+    return all.filter(
+      (c) =>
+        c.full_name.toLowerCase().includes(q) ||
+        c.ballot_name.toLowerCase().includes(q) ||
+        c.office_sought.toLowerCase().includes(q) ||
+        c.party_or_coalition.toLowerCase().includes(q)
+    );
   } catch (error) {
     console.error('getAllPublishedCandidatesRepo failed:', error);
     throw new Error('Failed to load candidates.', { cause: error });
@@ -679,6 +688,10 @@ export async function saveExtractedDraftsRepo(
     for (const ext of extraction.extracted_items) {
       if (!ext.title || !ext.factual_summary) continue;
       const id = `item-ai-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+      const cleanRecordDate =
+        ext.record_date && /^\d{4}-\d{2}-\d{2}$/.test(ext.record_date.trim())
+          ? ext.record_date.trim()
+          : new Date().toISOString().slice(0, 10);
       const [inserted] = await db
         .insert(dossierItems)
         .values({
@@ -690,7 +703,9 @@ export async function saveExtractedDraftsRepo(
           statusBadge: ext.status_badge,
           suggestedContextTag: ext.suggested_context_tag,
           contextNote: ext.context_note,
-          recordDate: new Date().toISOString().slice(0, 10),
+          budgetPhp: ext.budget_php ? ext.budget_php : null,
+          timeline: ext.timeline ? ext.timeline : null,
+          recordDate: cleanRecordDate,
           sourceId: source.id,
           sourceUrl: source.original_url,
           archiveUrl: source.archive_url,

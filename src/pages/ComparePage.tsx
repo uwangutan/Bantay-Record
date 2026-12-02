@@ -32,26 +32,26 @@ const RACE_PRESETS: RacePreset[] = [
   {
     id: 'cebu-gov',
     label: 'Cebu Governor Race',
-    subtitle: 'Incumbent vs. Challenger',
-    slugs: ['roberto-kintanar', 'marco-villanueva'],
+    subtitle: 'Incumbent Term vs. 2025 Challenger Winner',
+    slugs: ['gwendolyn-garcia', 'pamela-baricuatro'],
   },
   {
     id: 'cebu-city-mayor',
     label: 'Cebu City Mayor Race',
-    subtitle: 'Incumbent vs. Challenger',
-    slugs: ['elena-magbanua', 'paolo-gomez'],
+    subtitle: 'Former Mayor vs. 2025 Challenger Winner',
+    slugs: ['raymond-alvin-garcia', 'nestor-archival'],
   },
   {
     id: 'district-reps',
     label: 'Cebu District Representatives',
     subtitle: 'Cebu 1st District vs. Cebu City North',
-    slugs: ['patricia-osmena-reyes', 'noel-cabrera'],
+    slugs: ['rhea-gullas', 'rachel-del-mar'],
   },
   {
     id: 'national',
     label: 'National Contenders',
-    subtitle: 'Presidential Incumbent & Senatorial Challenger',
-    slugs: ['tomas-alcaraz', 'clarissa-dizon'],
+    subtitle: 'Senatorial Incumbent & Independent Challenger',
+    slugs: ['risa-hontiveros', 'heidi-mendoza'],
   },
 ];
 
@@ -77,9 +77,9 @@ function StatusTag({ badge }: { badge: DossierStatusBadge }) {
   const isDone = badge === 'Completed' || badge === 'Cleared';
 
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${cls}`}>
-      {isDone && <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />}
-      {isFlag && <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />}
+    <span className={`inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap ${cls}`}>
+      {isDone && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+      {isFlag && <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       <span>{badge}</span>
     </span>
   );
@@ -97,49 +97,49 @@ function BreakdownItemsList({
   emptyMessage: string;
 }) {
   if (items.length === 0) {
-    return <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{emptyMessage}</p>;
+    return <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{emptyMessage}</p>;
   }
 
   return (
     <ul className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-2">
       {items.map((item) => (
-        <li key={item.id} className="py-2.5 first:pt-1 last:pb-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <li key={item.id} className="py-3 first:pt-1 last:pb-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <StatusTag badge={item.status_badge} />
             {item.suggested_context_tag && (
               <Link
                 to="/charter"
-                className="text-[11px] font-medium text-[var(--accent-blue)] hover:underline"
+                className="text-xs font-medium text-[var(--accent-blue)] hover:underline"
               >
-                Context: {item.suggested_context_tag}
+                {item.suggested_context_tag}
               </Link>
             )}
             {item.budget_php && (
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
+              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
                 {item.budget_php}
               </span>
             )}
             {item.timeline && (
-              <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+              <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                 ({item.timeline})
               </span>
             )}
           </div>
 
-          <p className="text-xs font-semibold text-[var(--text-primary)]">{item.title}</p>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">{item.title}</p>
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
             {item.factual_summary}
           </p>
 
           {item.context_note && (
-            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">Context Note: </span>
               {item.context_note}
             </p>
           )}
 
           {item.official_response && (
-            <p className="text-[11px] leading-relaxed text-[var(--accent-blue)]">
+            <p className="text-xs leading-relaxed text-[var(--accent-blue)]">
               <span className="font-semibold">
                 Official Response ({item.official_response.submitted_at}):{' '}
               </span>
@@ -147,7 +147,7 @@ function BreakdownItemsList({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs">
             <a
               href={item.source_url}
               target="_blank"
@@ -155,7 +155,7 @@ function BreakdownItemsList({
               className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
             >
               <span>Primary Source</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
             <a
               href={resolveWaybackUrl(item.archive_url, item.source_url)}
@@ -163,9 +163,9 @@ function BreakdownItemsList({
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
             >
-              <Archive className="h-3 w-3" aria-hidden="true" />
+              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Wayback</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
             <Link
               to={`/candidate/${candidateSlug}${sectionHash}`}
@@ -292,8 +292,8 @@ function CompareShareModal({
 export function ComparePage() {
   const [allCandidates, setAllCandidates] = useState<Candidate[]>([]);
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([
-    'roberto-kintanar',
-    'marco-villanueva',
+    'gwendolyn-garcia',
+    'pamela-baricuatro',
   ]);
   const [expandedRows, setExpandedRows] = useState<Record<BreakdownRowKey, boolean>>({
     promises: true,
@@ -366,33 +366,28 @@ export function ComparePage() {
   const allExpanded = Object.values(expandedRows).every(Boolean);
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-4 border-b border-[var(--border-hairline)] pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
-              Side-by-Side Candidate Comparison · Zero Paid Rankings
-            </p>
-            <h1 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-              Candidate Governance Comparison
-            </h1>
-          </div>
+    <div className="space-y-10">
+      <header className="space-y-5 border-b border-[var(--border-hairline)] pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Candidate Governance Comparison
+          </h1>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => setAllExpanded(!allExpanded)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--accent-blue)] cursor-pointer"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--accent-blue)] cursor-pointer"
             >
               {allExpanded ? (
                 <>
-                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Collapse All Dropdowns</span>
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  <span>Collapse All</span>
                 </>
               ) : (
                 <>
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Expand All Dropdowns</span>
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  <span>Expand All</span>
                 </>
               )}
             </button>
@@ -401,26 +396,24 @@ export function ComparePage() {
               type="button"
               disabled={comparedCandidates.length === 0}
               onClick={() => setShareOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-[var(--accent-blue)] px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Generate Summary Card</span>
+              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Share Summary</span>
             </button>
           </div>
         </div>
 
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-          Select 2–3 candidates competing in the same race and expand any dropdown row below to
-          inspect the specific promises, bills, budgets, projects, COA audit flags, clearances, and
-          primary source citations behind every summary count.
+        <p className="max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">
+          Select 2–3 candidates in the same race to compare their promises, projects, audit records, and source citations side by side.
         </p>
 
         {/* Same-Seat Quick Race Presets */}
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            Quick Same-Seat Race Comparisons
+        <div className="space-y-2.5">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
+            Same-Seat Race Presets
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {RACE_PRESETS.map((preset) => {
               const isSelected =
                 preset.slugs.length === selectedSlugs.length &&
@@ -430,14 +423,14 @@ export function ComparePage() {
                   key={preset.id}
                   type="button"
                   onClick={() => setSelectedSlugs(preset.slugs)}
-                  className={`min-h-[40px] rounded-md border px-3.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+                  className={`min-h-[44px] rounded-md border px-4 py-2 text-left text-sm transition-colors cursor-pointer ${
                     isSelected
                       ? 'border-[var(--accent-blue)] bg-[var(--bg-surface)] text-[var(--accent-blue)] font-semibold'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-blue)]'
                   }`}
                 >
                   <span className="block font-semibold whitespace-nowrap">{preset.label}</span>
-                  <span className="block text-[11px] font-normal text-[var(--text-secondary)] whitespace-nowrap">
+                  <span className="block text-xs font-normal text-[var(--text-secondary)] whitespace-nowrap">
                     {preset.subtitle}
                   </span>
                 </button>
@@ -539,13 +532,13 @@ export function ComparePage() {
           <table className="w-full min-w-[720px] table-fixed text-left text-sm">
             <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-primary)]">
               <tr>
-                <th className="w-56 px-4 py-4 align-top text-xs font-semibold text-[var(--text-secondary)]">
-                  Governance Criterion &amp; Breakdown
+                <th className="w-60 px-4 py-4 align-top text-sm font-semibold text-[var(--text-secondary)]">
+                  Governance Criterion
                 </th>
                 {comparedCandidates.map((cand) => (
                   <th key={cand.id} className="px-4 py-4 align-top">
-                    <div className="space-y-1">
-                      <p className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                    <div className="space-y-1.5">
+                      <p className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                         Ballot #{cand.ballot_number} ·{' '}
                         {cand.candidate_type === 'incumbent'
                           ? 'Incumbent'
@@ -553,15 +546,15 @@ export function ComparePage() {
                       </p>
                       <Link
                         to={`/candidate/${cand.slug}`}
-                        className="font-display text-base font-bold text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
+                        className="font-display text-lg font-bold text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
                       >
                         {cand.full_name}
                       </Link>
-                      <p className="text-xs font-normal text-[var(--text-secondary)]">
+                      <p className="text-sm font-normal text-[var(--text-secondary)]">
                         {cand.office_sought} · {cand.party_or_coalition}
                       </p>
-                      <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--status-verified)]">
-                        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <p className="inline-flex items-center gap-1 text-xs font-medium text-[var(--status-verified)]">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>Verified {cand.last_verified_at}</span>
                       </p>
                     </div>
@@ -968,7 +961,7 @@ export function ComparePage() {
                                       Original Registry
                                     </a>
                                     <a
-                                      href={rec.archive_url}
+                                      href={resolveWaybackUrl(rec.archive_url, rec.source_url)}
                                       target="_blank"
                                       rel="noreferrer"
                                       className="text-[var(--status-verified)] hover:underline"

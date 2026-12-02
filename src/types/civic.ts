@@ -196,6 +196,9 @@ export interface ExtractedDossierItemPayload {
   status_badge: DossierStatusBadge;
   suggested_context_tag: string | null;
   context_note: string | null;
+  budget_php?: string | null;
+  timeline?: string | null;
+  record_date?: string | null;
   source_url: string;
 }
 

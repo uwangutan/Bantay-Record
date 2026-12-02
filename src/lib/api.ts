@@ -51,6 +51,12 @@ export async function getAllPublishedCandidates(): Promise<Candidate[]> {
   return fetchJson<Candidate[]>('/api/candidates');
 }
 
+export async function searchCandidates(query: string): Promise<Candidate[]> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set('q', query.trim());
+  return fetchJson<Candidate[]>(`/api/candidates?${params.toString()}`);
+}
+
 export async function getCandidateBySlug(
   slug: string
 ): Promise<{ candidate: Candidate; sources: ArchivedSource[] } | null> {
@@ -207,6 +213,35 @@ export async function getEditorialQueue(token: string): Promise<{
   });
 }
 
+export interface DiscoveredRecordSource {
+  title: string;
+  url: string;
+  hostname: string;
+  suggested_document_type: DocumentType;
+}
+
+export async function discoverCandidateRecords(
+  token: string,
+  payload: {
+    candidate_id: string;
+    focus?: 'all' | 'legislation' | 'projects' | 'audits';
+  }
+): Promise<{
+  ok: boolean;
+  candidateName: string;
+  summary: string;
+  discovered: DiscoveredRecordSource[];
+}> {
+  return fetchJson('/api/editorial/discover', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function extractWithGemini(
   token: string,
   payload: {
@@ -221,8 +256,10 @@ export async function extractWithGemini(
   archiveUrl: string;
   archivedLive: boolean;
   scrapedFromUrl?: boolean;
+  scrapedVia?: 'live' | 'wayback' | 'manual';
   scrapedChars?: number;
   createdDraftsCount: number;
+  createdDraftIds?: string[];
 }> {
   return fetchJson('/api/editorial/extract', {
     method: 'POST',

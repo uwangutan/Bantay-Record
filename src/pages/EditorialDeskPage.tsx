@@ -4,11 +4,13 @@ import {
   CheckCircle2,
   Code2,
   ExternalLink,
+  Globe,
   History,
   Lock,
   LogOut,
   Pencil,
   Scale,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -20,6 +22,8 @@ import {
   attachOfficialResponse,
   decideCommunitySubmission,
   deleteDossierItem,
+  discoverCandidateRecords,
+  type DiscoveredRecordSource,
   editDossierItem,
   extractWithGemini,
   getAllPublishedCandidates,
@@ -113,9 +117,19 @@ export function EditorialDeskPage() {
     extraction: CandidateDossierExtraction;
     archiveUrl: string;
     scrapedFromUrl?: boolean;
+    scrapedVia?: 'live' | 'wayback' | 'manual';
     scrapedChars?: number;
     createdDraftsCount: number;
   } | null>(null);
+
+  const [discoverFocus, setDiscoverFocus] = useState<'all' | 'legislation' | 'projects' | 'audits'>(
+    'all'
+  );
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [discoveredSummary, setDiscoveredSummary] = useState<string | null>(null);
+  const [discoveredSources, setDiscoveredSources] = useState<DiscoveredRecordSource[]>([]);
+  const [batchScraping, setBatchScraping] = useState(false);
 
   const [itemEdits, setItemEdits] = useState<
     Record<
@@ -360,6 +374,94 @@ export function EditorialDeskPage() {
     } finally {
       setExtracting(false);
     }
+  };
+
+  const handleDiscoverRecords = async () => {
+    if (!idToken || !extractCandidateId) return;
+    setDiscoverError(null);
+    setDiscoveredSummary(null);
+    setDiscoveredSources([]);
+    setDiscovering(true);
+    try {
+      const res = await discoverCandidateRecords(idToken, {
+        candidate_id: extractCandidateId,
+        focus: discoverFocus,
+      });
+      setDiscoveredSummary(res.summary || null);
+      setDiscoveredSources(res.discovered);
+      if (res.discovered.length === 0) {
+        setDiscoverError(
+          'No directly resolvable public https:// URLs were returned for this query. Try another focus filter or enter a primary URL manually.'
+        );
+      }
+    } catch (err: unknown) {
+      setDiscoverError(err instanceof Error ? err.message : 'Discovery failed.');
+    } finally {
+      setDiscovering(false);
+    }
+  };
+
+  const handleScrapeSingleDiscovered = async (src: DiscoveredRecordSource) => {
+    if (!idToken || !editorProfile) return;
+    setExtractSourceUrl(src.url);
+    setExtractDocType(src.suggested_document_type);
+    setExtractRawText('');
+    setExtractError(null);
+    setLastExtraction(null);
+    setExtracting(true);
+    try {
+      const res = await extractWithGemini(idToken, {
+        candidate_id: extractCandidateId,
+        source_url: src.url,
+        document_type: src.suggested_document_type,
+      });
+      setLastExtraction(res);
+      setActionMsg(
+        `Scraped ${src.hostname} (${res.scrapedVia ?? 'live'}) -> staged ${res.createdDraftsCount} draft(s).`
+      );
+      await loadDeskData(idToken, editorProfile);
+    } catch (err: unknown) {
+      setExtractError(err instanceof Error ? err.message : 'Scrape failed.');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleBatchScrapeTopThree = async () => {
+    if (!idToken || !editorProfile || discoveredSources.length === 0) return;
+    setBatchScraping(true);
+    setExtractError(null);
+    setActionErr(null);
+    const targets = discoveredSources.slice(0, 3);
+    let totalCreated = 0;
+    let succeededUrls = 0;
+    const errors: string[] = [];
+
+    for (const src of targets) {
+      try {
+        const res = await extractWithGemini(idToken, {
+          candidate_id: extractCandidateId,
+          source_url: src.url,
+          document_type: src.suggested_document_type,
+        });
+        totalCreated += res.createdDraftsCount;
+        succeededUrls += 1;
+        setLastExtraction(res);
+      } catch (err: unknown) {
+        errors.push(`${src.hostname}: ${err instanceof Error ? err.message : 'failed'}`);
+      }
+    }
+
+    await loadDeskData(idToken, editorProfile);
+    if (succeededUrls > 0) {
+      setActionMsg(
+        `Batch scraped ${succeededUrls}/${targets.length} discovered sources -> ${totalCreated} draft record(s) staged for verification.`
+      );
+    }
+    if (errors.length > 0) {
+      setExtractError(`Partial batch warnings: ${errors.join(' | ')}`);
+    }
+    setBatchScraping(false);
   };
 
   const handlePublishDraft = async (draftId: string) => {
@@ -1006,6 +1108,127 @@ export function EditorialDeskPage() {
               </div>
             </div>
 
+            <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                    <Globe className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
+                    <span>Auto-Discover Public Records (Google Search Grounding)</span>
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    Find verified Republic Acts, filed bills, LGU budgets, and COA reports for the
+                    selected candidate, then load or batch-scrape into drafts.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <select
+                    aria-label="Discovery Focus"
+                    value={discoverFocus}
+                    onChange={(e) =>
+                      setDiscoverFocus(
+                        e.target.value as 'all' | 'legislation' | 'projects' | 'audits'
+                      )
+                    }
+                    className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-primary)]"
+                  >
+                    <option value="all">All Public Records</option>
+                    <option value="legislation">Enacted Acts &amp; Bills</option>
+                    <option value="projects">Projects &amp; Budgets</option>
+                    <option value="audits">COA &amp; Court Audits</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={discovering || !extractCandidateId}
+                    onClick={handleDiscoverRecords}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[var(--accent-blue)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:bg-[var(--accent-blue)] hover:text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{discovering ? 'Searching...' : 'Find Primary Sources'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {discoverError && (
+                <p className="text-xs text-[var(--accent-red)]">{discoverError}</p>
+              )}
+
+              {discoveredSummary && (
+                <p className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {discoveredSummary}
+                </p>
+              )}
+
+              {discoveredSources.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      {discoveredSources.length} Verified Public Source URL(s) Found
+                    </span>
+                    <button
+                      type="button"
+                      disabled={batchScraping || extracting}
+                      onClick={handleBatchScrapeTopThree}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded bg-[var(--status-verified)] px-3 py-1 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                    >
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      <span>
+                        {batchScraping ? 'Batch Scraping...' : 'Batch Scrape Top 3 to Drafts'}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[var(--border-hairline)] rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                    {discoveredSources.map((src) => (
+                      <div
+                        key={src.url}
+                        className="flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              {src.title}
+                            </span>
+                            <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                              {src.suggested_document_type}
+                            </span>
+                          </div>
+                          <a
+                            href={src.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent-blue)] hover:underline break-all"
+                          >
+                            <span>{src.url}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExtractSourceUrl(src.url);
+                              setExtractDocType(src.suggested_document_type);
+                              setExtractRawText('');
+                            }}
+                            className="min-h-[30px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
+                          >
+                            Load URL
+                          </button>
+                          <button
+                            type="button"
+                            disabled={extracting || batchScraping}
+                            onClick={() => handleScrapeSingleDiscovered(src)}
+                            className="min-h-[30px] rounded bg-[var(--accent-blue)] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50 cursor-pointer"
+                          >
+                            Scrape to Drafts
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <form onSubmit={handleRunExtraction} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
@@ -1080,7 +1303,7 @@ export function EditorialDeskPage() {
                     Source Document Excerpt (Optional)
                   </label>
                   <span className="text-[11px] text-[var(--text-secondary)]">
-                    Leave blank to auto-fetch &amp; parse PDF/HTML from the URL above
+                    Leave blank to auto-fetch PDF/HTML (with automatic Wayback fallback if blocked)
                   </span>
                 </div>
                 <textarea
@@ -1109,7 +1332,11 @@ export function EditorialDeskPage() {
                     Extracted {lastExtraction.createdDraftsCount} draft record(s) into PostgreSQL
                     Review Queue · Wayback Snapshot Assigned
                     {lastExtraction.scrapedFromUrl
-                      ? ` · Scraped ${lastExtraction.scrapedChars ?? 0} chars from URL`
+                      ? ` · Scraped ${lastExtraction.scrapedChars ?? 0} chars via ${
+                          lastExtraction.scrapedVia === 'wayback'
+                            ? 'Wayback Machine Fallback'
+                            : 'Live Source'
+                        }`
                       : ''}
                   </p>
                   <pre className="max-h-56 overflow-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 font-mono text-[11px] text-[var(--text-primary)]">
@@ -1120,11 +1347,11 @@ export function EditorialDeskPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <span className="text-xs text-[var(--text-secondary)]">
-                  Model: gemini-4-hydrogen · Schema: CandidateDossierExtraction · Status: draft
+                  Model: gemini-4-hydrogen · Cap: 45,000 chars · Status: draft
                 </span>
                 <button
                   type="submit"
-                  disabled={extracting}
+                  disabled={extracting || batchScraping}
                   className="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-[var(--accent-blue)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1179,6 +1406,26 @@ export function EditorialDeskPage() {
                           </Link>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono">{item.section_type}</span>
+                          {item.budget_php && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono text-[var(--text-primary)]">
+                                {item.budget_php}
+                              </span>
+                            </>
+                          )}
+                          {item.timeline && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[var(--text-primary)]">{item.timeline}</span>
+                            </>
+                          )}
+                          {item.record_date && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">{item.record_date}</span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span className="font-mono text-[var(--accent-red)]">
                             editorial_status: {item.editorial_status}
@@ -1227,6 +1474,9 @@ export function EditorialDeskPage() {
                               title: item.title,
                               factual_summary: item.factual_summary,
                               status_badge: item.status_badge,
+                              budget_php: item.budget_php ?? null,
+                              timeline: item.timeline ?? null,
+                              record_date: item.record_date ?? null,
                               suggested_context_tag: item.suggested_context_tag,
                               context_note: item.context_note,
                               source_url: item.source_url,

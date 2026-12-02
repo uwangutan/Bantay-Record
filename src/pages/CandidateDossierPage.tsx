@@ -53,7 +53,7 @@ function StatusMarker({ badge }: { badge: DossierStatusBadge }) {
 
   return (
     <span
-      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${toneClass}`}
+      className={`inline-flex items-center rounded border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${toneClass}`}
     >
       {badge}
     </span>
@@ -62,9 +62,11 @@ function StatusMarker({ badge }: { badge: DossierStatusBadge }) {
 
 function DossierRecordRow({
   item,
+  isPrimaryLive = true,
   onFlagCorrection,
 }: {
   item: DossierItem;
+  isPrimaryLive?: boolean;
   onFlagCorrection: (section: DossierSectionType, title: string) => void;
 }) {
   const [simplified, setSimplified] = useState<string | null>(null);
@@ -95,16 +97,16 @@ function DossierRecordRow({
   };
 
   return (
-    <article id={`item-${item.id}`} className="scroll-mt-24 py-5 space-y-3 first:pt-2 last:pb-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+    <article id={`item-${item.id}`} className="scroll-mt-24 py-6 space-y-3.5 first:pt-2 last:pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm text-[var(--text-secondary)]">
           <StatusMarker badge={item.status_badge} />
           {item.community_verified && (
             <>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-verified)]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Community-Submitted &amp; Editor-Verified
+                Community-Verified
               </span>
             </>
           )}
@@ -113,16 +115,16 @@ function DossierRecordRow({
               <span aria-hidden="true">·</span>
               <Link
                 to="/charter"
-                className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-blue)] hover:border-[var(--accent-blue)]"
+                className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-blue)] hover:border-[var(--accent-blue)]"
               >
-                Context Tag: {item.suggested_context_tag}
+                {item.suggested_context_tag}
               </Link>
             </>
           )}
           {item.record_date && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{item.record_date}</span>
+              <span className="font-mono text-xs tabular-nums">{item.record_date}</span>
             </>
           )}
         </div>
@@ -130,17 +132,17 @@ function DossierRecordRow({
         <button
           type="button"
           onClick={() => onFlagCorrection(item.section_type, item.title)}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
         >
-          <FilePlus2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Submit Correction</span>
         </button>
       </div>
 
-      <h3 className="font-display text-base font-bold text-[var(--text-primary)]">{item.title}</h3>
+      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">{item.title}</h3>
 
       {(item.budget_php || item.timeline) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-[var(--text-secondary)] tabular-nums">
           {item.budget_php && (
             <span>
               Allocated Budget:{' '}
@@ -169,22 +171,19 @@ function DossierRecordRow({
         <button
           type="button"
           onClick={handleToggleSummary}
-          className="inline-flex min-h-[30px] items-center gap-1.5 rounded text-xs font-semibold text-[var(--accent-blue)] hover:underline cursor-pointer"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded text-sm font-semibold text-[var(--accent-blue)] hover:underline cursor-pointer"
           aria-expanded={showSummary}
         >
           <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
           <span>{showSummary ? 'Hide Plain Summary' : 'Explain in Simple Terms'}</span>
-          {loadingSummary && <Loader2 className="h-3 w-3 animate-spin text-[var(--accent-blue)]" aria-hidden="true" />}
+          {loadingSummary && <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-blue)]" aria-hidden="true" />}
         </button>
 
         {showSummary && (
-          <div className="mt-2 max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 text-xs leading-relaxed space-y-1 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1 font-semibold text-[var(--text-primary)]">
-                <Sparkles className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
-                <span>Plain Language Summary (Jargon-Free)</span>
-              </span>
-              <span className="font-mono text-[10px] text-[var(--text-secondary)]">AI-Assisted</span>
+          <div className="mt-2.5 max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-sm leading-relaxed space-y-1.5 animate-in fade-in duration-150">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+              <span>Plain Language Summary</span>
             </div>
             <p className="text-[var(--text-secondary)]">
               {loadingSummary ? 'Generating concise, plain-language summary...' : simplified}
@@ -194,34 +193,34 @@ function DossierRecordRow({
       </div>
 
       {item.context_note && (
-        <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-sm leading-relaxed text-[var(--text-secondary)]">
           <span className="font-semibold text-[var(--text-primary)]">Context Note: </span>
           {item.context_note}
         </div>
       )}
 
       {item.official_response && (
-        <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="max-w-2xl rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-blue)]">
-              <Scale className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Official Response Channel Filing
+              <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Official Response Channel
             </span>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--status-verified)]">
+            <span className="font-mono text-xs tabular-nums text-[var(--status-verified)]">
               {item.official_response.verified_within_48h
                 ? `Reviewed within 48h · ${item.official_response.submitted_at}`
                 : item.official_response.submitted_at}
             </span>
           </div>
-          <p className="text-xs font-medium text-[var(--text-primary)]">
+          <p className="text-sm font-medium text-[var(--text-primary)]">
             {item.official_response.submitted_by} — {item.official_response.role_or_counsel}
           </p>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
             {item.official_response.summary}
           </p>
           {(item.official_response.clearance_document_url ||
             item.official_response.archive_url) && (
-            <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center gap-4 pt-1 font-mono text-xs">
               {item.official_response.clearance_document_url && (
                 <a
                   href={item.official_response.clearance_document_url}
@@ -229,8 +228,8 @@ function DossierRecordRow({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
                 >
-                  <span>Clearance / Filing Document</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <span>Clearance Document</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
               {item.official_response.archive_url && (
@@ -241,7 +240,7 @@ function DossierRecordRow({
                   className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
                 >
                   <span>Wayback Snapshot</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
             </div>
@@ -249,37 +248,44 @@ function DossierRecordRow({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-        <a
-          href={item.source_url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 font-mono text-[var(--accent-blue)] hover:underline"
-        >
-          <span>Primary Source</span>
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-        </a>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
+        {isPrimaryLive ? (
+          <a
+            href={item.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-blue)] hover:underline"
+          >
+            <span>Primary Source</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        ) : (
+          <a
+            href={resolveWaybackUrl(item.archive_url, item.source_url)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-gold)] hover:underline"
+          >
+            <span>Primary Source (Offline — View Archive)</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        )}
         <a
           href={resolveWaybackUrl(item.archive_url, item.source_url)}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 font-mono text-[var(--status-verified)] hover:underline"
+          className="inline-flex items-center gap-1.5 font-mono text-[var(--status-verified)] hover:underline"
         >
-          <Archive className="h-3 w-3" aria-hidden="true" />
+          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Wayback Snapshot</span>
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
         <a
           href={`#vault-${item.source_id}`}
           className="inline-flex items-center gap-1 font-mono text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
         >
-          <span>Source Vault Citation</span>
+          <span>Source Vault</span>
         </a>
-        {item.verified_by && item.verified_at && (
-          <span className="font-mono tabular-nums">
-            Verified by {item.verified_by} · {item.verified_at}
-          </span>
-        )}
       </div>
     </article>
   );
@@ -290,55 +296,55 @@ function ChallengerRecordRow({ record }: { record: ChallengerTierRecord }) {
   const isBaseline = record.verification_status === 'Public-Record Baseline';
 
   return (
-    <article className="py-4 space-y-2 first:pt-2 last:pb-2">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
-        <span className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+    <article className="py-5 space-y-2.5 first:pt-2 last:pb-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+        <span className="font-mono font-semibold text-[var(--text-secondary)]">
           {record.category}
         </span>
         <span aria-hidden="true">·</span>
         {isVerifiedAffiliation ? (
-          <span className="inline-flex items-center gap-1 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-verified)]">
-            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--status-verified)]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Verified Affiliation — {record.verified_affiliation_org}
           </span>
         ) : isBaseline ? (
-          <span className="inline-flex items-center gap-1 rounded border border-[var(--accent-blue)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-blue)]">
-            <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded border border-[var(--accent-blue)] bg-[var(--bg-primary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-blue)]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Public-Record Baseline
           </span>
         ) : (
-          <span className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+          <span className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
             Candidate-Submitted Platform / Bio
           </span>
         )}
       </div>
 
-      <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
         {record.label}
       </h3>
       <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
         {record.summary}
       </p>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-0.5 font-mono text-xs sm:text-sm">
         <a
           href={record.source_url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[var(--accent-blue)] hover:underline"
+          className="inline-flex items-center gap-1.5 text-[var(--accent-blue)] hover:underline"
         >
           <span>Original Registry</span>
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
         <a
           href={resolveWaybackUrl(record.archive_url, record.source_url)}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[var(--status-verified)] hover:underline"
+          className="inline-flex items-center gap-1.5 text-[var(--status-verified)] hover:underline"
         >
-          <Archive className="h-3 w-3" aria-hidden="true" />
+          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Wayback Snapshot</span>
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </div>
     </article>
@@ -817,44 +823,51 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           .filter(Boolean)
           .join(' · ');
 
+  const isItemPrimaryLive = (item: DossierItem): boolean => {
+    const matched = data.sources.find(
+      (s) => s.id === item.source_id || s.original_url === item.source_url
+    );
+    return matched ? matched.is_primary_live : true;
+  };
+
   const primaryVaultUrl =
-    vaultEntries[0]?.originalUrl || 'https://comelec.gov.ph/elections/2028';
+    vaultEntries[0]?.originalUrl || 'https://www.comelec.gov.ph';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {/* Top Action & Breadcrumb Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           to="/"
-          className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:underline"
+          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-[var(--accent-blue)] hover:underline"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Barangay-to-Ballot Finder</span>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back to Ballot Finder</span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/compare"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)]"
           >
             <span>Compare Seat</span>
           </Link>
 
           <Link
             to="/guide#dossier-headers"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)]"
           >
-            <HelpCircle className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
-            <span>User Guide: Headers</span>
+            <HelpCircle className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
+            <span>User Guide</span>
           </Link>
 
           <button
             type="button"
             onClick={() => setShareModalOpen(true)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap transition-colors hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] cursor-pointer"
           >
-            <Share2 className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
-            <span>Generate Summary Card</span>
+            <Share2 className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
+            <span>Share Summary</span>
           </button>
 
           <button
@@ -862,18 +875,18 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             onClick={() =>
               openCorrectionFor(isChallenger ? 'challenger_record' : 'project', '')
             }
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-[var(--accent-blue)] px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap transition-opacity hover:opacity-90 cursor-pointer"
           >
-            <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Submit Missing Record or Correction</span>
+            <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Submit Correction</span>
           </button>
         </div>
       </div>
 
       {/* Standardized Politician Identity & Nutrition Label Header */}
-      <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-5">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--text-secondary)]">
-          <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+      <section className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-[var(--text-secondary)]">
+          <span className="font-mono font-bold tabular-nums text-[var(--text-primary)]">
             Ballot #{candidate.ballot_number}
           </span>
           <span aria-hidden="true">·</span>
@@ -886,52 +899,45 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             <>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
-                <Pin className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
-                Active Campaign Pin
+                <Pin className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                Pinned
               </span>
             </>
           )}
         </div>
 
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
               {candidate.full_name}
             </h1>
-            <p className="mt-1.5 font-mono text-xs text-[var(--text-secondary)]">
-              {candidate.ballot_name} ·{' '}
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
               {isChallenger
                 ? 'Challenger Registry & Platform Dossier'
                 : 'Public Office Record Dossier'}
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--status-verified)] whitespace-nowrap self-start md:self-auto">
+          <div className="inline-flex items-center gap-2 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[var(--status-verified)] whitespace-nowrap self-start md:self-auto">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              Verified by Editorial Desk — {candidate.last_verified_at}
+              Verified {candidate.last_verified_at}
             </span>
           </div>
         </div>
 
         {/* 4-Column Nutrition Label Summary Strip */}
-        <div className="grid grid-cols-1 gap-6 border-t border-[var(--border-hairline)] pt-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 border-t border-[var(--border-hairline)] pt-6 sm:grid-cols-2 lg:grid-cols-4">
           {!isChallenger ? (
             <>
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                  01. Promises Completed
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[var(--text-secondary)]">
+                  01. Promises
                 </p>
-                <p className="font-display text-lg font-bold tabular-nums text-[var(--text-primary)]">
-                  {completedPromises.length} completed · {promises.length} documented
+                <p className="font-display text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {completedPromises.length} / {promises.length} completed
                 </p>
-                {candidate.summary_metrics.promises_total > promises.length && (
-                  <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                    Term ledger total: {candidate.summary_metrics.promises_completed}/
-                    {candidate.summary_metrics.promises_total} tracked
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-semibold">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
                   <a
                     href="#section-promises"
                     onClick={() => setPromiseStatusFilter('Completed')}
@@ -944,33 +950,25 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                     onClick={() => setPromiseStatusFilter('all')}
                     className="text-[var(--accent-blue)] hover:underline"
                   >
-                    All records ({promises.length}) &rarr;
+                    All ({promises.length}) &rarr;
                   </a>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                  02. Active &amp; Completed Projects
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[var(--text-secondary)]">
+                  02. Projects
                 </p>
-                <p className="font-display text-lg font-bold tabular-nums text-[var(--text-primary)]">
-                  {completedProjects.length} completed · {activeProjects.length} active
+                <p className="font-display text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {completedProjects.length} done · {activeProjects.length} active
                 </p>
-                {candidate.summary_metrics.projects_completed +
-                  candidate.summary_metrics.projects_active >
-                  projects.length && (
-                  <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                    Term ledger total: {candidate.summary_metrics.projects_completed} done ·{' '}
-                    {candidate.summary_metrics.projects_active} active
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-semibold">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
                   <a
                     href="#section-projects"
                     onClick={() => setProjectStatusFilter('Completed')}
                     className="text-[var(--status-verified)] hover:underline"
                   >
-                    Completed ({completedProjects.length}) &rarr;
+                    Done ({completedProjects.length}) &rarr;
                   </a>
                   <a
                     href="#section-projects"
@@ -979,22 +977,15 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   >
                     Active ({activeProjects.length}) &rarr;
                   </a>
-                  <a
-                    href="#section-projects"
-                    onClick={() => setProjectStatusFilter('all')}
-                    className="text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline"
-                  >
-                    All ({projects.length}) &rarr;
-                  </a>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[var(--text-secondary)]">
                   03. COA Audits &amp; Legal
                 </p>
                 <p
-                  className={`font-display text-lg font-bold tabular-nums ${
+                  className={`font-display text-xl font-bold tabular-nums ${
                     candidate.summary_metrics.coa_flags_count > 0
                       ? 'text-[var(--accent-red)]'
                       : 'text-[var(--status-verified)]'
@@ -1005,75 +996,56 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                     ? 'Active COA Flag'
                     : 'Active COA Flags'}
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                  {audits.length} verified audit/clearance{' '}
-                  {audits.length === 1 ? 'record' : 'records'}
-                </p>
-                <div className="pt-0.5 text-xs font-semibold">
+                <div className="text-sm font-semibold">
                   <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
-                    Inspect audit &amp; clearances ({audits.length}) &rarr;
+                    View records ({audits.length}) &rarr;
                   </a>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                  04. Primary Source Vault
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[var(--text-secondary)]">
+                  04. Source Vault
                 </p>
-                <p className="font-display text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                <p className="font-display text-xl font-bold tabular-nums text-[var(--text-primary)]">
                   {vaultEntries.length}{' '}
-                  {vaultEntries.length === 1 ? 'Archived Citation' : 'Archived Citations'}
+                  {vaultEntries.length === 1 ? 'Citation' : 'Citations'}
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Direct Original + Wayback links
-                </p>
-                <div className="pt-0.5 text-xs font-semibold">
+                <div className="text-sm font-semibold">
                   <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
-                    Open Primary Source Vault &rarr;
+                    Open Vault &rarr;
                   </a>
                 </div>
               </div>
             </>
           ) : (
             <>
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">Evaluation Standard</p>
-                <p className="mt-1 font-display text-lg font-bold text-[var(--text-primary)]">
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-[var(--text-secondary)]">Evaluation Standard</p>
+                <p className="font-display text-xl font-bold text-[var(--text-primary)]">
                   Registry + Platform
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Separates registries from bio
-                </p>
               </div>
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">Public Registries</p>
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--accent-blue)]">
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-[var(--text-secondary)]">Public Registries</p>
+                <p className="font-display text-xl font-bold tabular-nums text-[var(--accent-blue)]">
                   {tier1Records.length}
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  COMELEC / SEC / PRC / IBP
-                </p>
               </div>
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">Verified Affiliations</p>
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--status-verified)]">
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-[var(--text-secondary)]">Verified Affiliations</p>
+                <p className="font-display text-xl font-bold tabular-nums text-[var(--status-verified)]">
                   {
                     tier2Records.filter(
                       (r) => r.verification_status === 'Verified Affiliation'
                     ).length
                   }
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Institutional domain confirmed
-                </p>
               </div>
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">Primary Citations</p>
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--text-primary)]">
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-[var(--text-secondary)]">Primary Citations</p>
+                <p className="font-display text-xl font-bold tabular-nums text-[var(--text-primary)]">
                   {vaultEntries.length}
-                </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Original + Wayback snapshots
                 </p>
               </div>
             </>
@@ -1083,37 +1055,37 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
         {/* Section Jump Navigation */}
         <nav
           aria-label="Dossier sections"
-          className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs font-semibold"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border-hairline)] pt-5 text-sm font-semibold"
         >
           {!isChallenger ? (
             <>
               <a href="#section-promises" className="text-[var(--accent-blue)] hover:underline">
-                01. Promises &amp; Legislative ({promises.length})
+                01. Promises ({promises.length})
               </a>
               <a href="#section-projects" className="text-[var(--accent-blue)] hover:underline">
-                02. Active &amp; Completed Projects ({projects.length})
+                02. Projects ({projects.length})
               </a>
               <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
-                03. Audits &amp; Legal Records ({audits.length})
+                03. Audits &amp; Legal ({audits.length})
               </a>
               <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
-                04. Primary Source Vault ({vaultEntries.length})
+                04. Source Vault ({vaultEntries.length})
               </a>
             </>
           ) : (
             <>
               <a href="#tier-1-baseline" className="text-[var(--accent-blue)] hover:underline">
-                01. Public-Record Baseline ({tier1Records.length})
+                01. Public Registries ({tier1Records.length})
               </a>
               <a href="#tier-2-platform" className="text-[var(--accent-blue)] hover:underline">
-                02. Candidate Platform &amp; Affiliations (
+                02. Platform &amp; Affiliations (
                 {tier2Records.length + challengerItems.length})
               </a>
               <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
                 03. Legal &amp; Audit Checks ({audits.length})
               </a>
               <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
-                04. Primary Source Vault ({vaultEntries.length})
+                04. Source Vault ({vaultEntries.length})
               </a>
             </>
           )}
@@ -1127,14 +1099,13 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             id="section-promises"
             className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
           >
-            <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  01. Campaign Promises &amp; Legislative Track Record
+                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                  01. Campaign Promises &amp; Legislative Record
                 </h2>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Verified pledges &amp; bills linked directly to primary legislative/LGU citations
-                  and neutral Context Notes.
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Verified pledges and bills linked to primary citations.
                 </p>
               </div>
 
@@ -1157,7 +1128,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                     type="button"
                     aria-pressed={promiseStatusFilter === tab.key}
                     onClick={() => setPromiseStatusFilter(tab.key)}
-                    className={`min-h-[34px] rounded px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`min-h-[36px] rounded px-3 py-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       promiseStatusFilter === tab.key
                         ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1168,47 +1139,6 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                 ))}
               </div>
             </div>
-
-            {promises.length > 0 && (
-              <div className="border-b border-[var(--border-hairline)] pb-4 space-y-2">
-                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Direct Links to Documented Promises &amp; Bills ({promises.length})
-                </p>
-                <ul className="space-y-1.5 text-xs">
-                  {promises.map((p) => (
-                    <li
-                      key={`idx-${p.id}`}
-                      className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <a
-                        href={`#item-${p.id}`}
-                        className="font-medium text-[var(--accent-blue)] hover:underline"
-                      >
-                        {p.title} ({p.status_badge}) &rarr;
-                      </a>
-                      <span className="flex flex-wrap items-center gap-3 font-mono text-[11px] shrink-0">
-                        <a
-                          href={p.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[var(--accent-blue)] hover:underline"
-                        >
-                          Primary Source
-                        </a>
-                        <a
-                          href={resolveWaybackUrl(p.archive_url, p.source_url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[var(--status-verified)] hover:underline"
-                        >
-                          Wayback Snapshot
-                        </a>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
             {filteredPromises.length === 0 ? (
               <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-xs text-[var(--text-secondary)] space-y-3">
@@ -1247,6 +1177,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   <DossierRecordRow
                     key={item.id}
                     item={item}
+                    isPrimaryLive={isItemPrimaryLive(item)}
                     onFlagCorrection={openCorrectionFor}
                   />
                 ))}
@@ -1258,14 +1189,19 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             id="section-projects"
             className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
           >
-            <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  02. Active &amp; Completed Projects
+                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                  {candidate.office_sought === 'Senator' ||
+                  candidate.office_sought === 'District Representative'
+                    ? '02. Enacted Laws, Programs & Public Projects'
+                    : '02. Active & Completed Projects'}
                 </h2>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Allocated budgets, timelines &amp; implementation milestones with direct procurement
-                  and LGU Transparency Seal links.
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  {candidate.office_sought === 'Senator' ||
+                  candidate.office_sought === 'District Representative'
+                    ? 'Passed Republic Acts, national programs, and funded district projects.'
+                    : 'Budgets, timelines, and implementation milestones.'}
                 </p>
               </div>
 
@@ -1287,7 +1223,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                     type="button"
                     aria-pressed={projectStatusFilter === tab.key}
                     onClick={() => setProjectStatusFilter(tab.key)}
-                    className={`min-h-[34px] rounded px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`min-h-[36px] rounded px-3 py-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       projectStatusFilter === tab.key
                         ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1298,48 +1234,6 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                 ))}
               </div>
             </div>
-
-            {projects.length > 0 && (
-              <div className="border-b border-[var(--border-hairline)] pb-4 space-y-2">
-                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Direct Links to Verified Projects ({projects.length})
-                </p>
-                <ul className="space-y-1.5 text-xs">
-                  {projects.map((proj) => (
-                    <li
-                      key={`idx-${proj.id}`}
-                      className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <a
-                        href={`#item-${proj.id}`}
-                        className="font-medium text-[var(--accent-blue)] hover:underline"
-                      >
-                        {proj.title} ({proj.status_badge}
-                        {proj.budget_php ? ` · ${proj.budget_php}` : ''}) &rarr;
-                      </a>
-                      <span className="flex flex-wrap items-center gap-3 font-mono text-[11px] shrink-0">
-                        <a
-                          href={proj.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[var(--accent-blue)] hover:underline"
-                        >
-                          Primary Source
-                        </a>
-                        <a
-                          href={resolveWaybackUrl(proj.archive_url, proj.source_url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[var(--status-verified)] hover:underline"
-                        >
-                          Wayback Snapshot
-                        </a>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
             {filteredProjects.length === 0 ? (
               <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-xs text-[var(--text-secondary)] space-y-3">
@@ -1378,6 +1272,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   <DossierRecordRow
                     key={item.id}
                     item={item}
+                    isPrimaryLive={isItemPrimaryLive(item)}
                     onFlagCorrection={openCorrectionFor}
                   />
                 ))}
@@ -1389,21 +1284,20 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             id="section-audits"
             className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
           >
-            <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  03. Controversies, Audits &amp; Legal Records
+                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                  03. Audits &amp; Legal Records
                 </h2>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Strictly attributed COA audit findings, Ombudsman/court resolutions &amp; Right of
-                  Reply statements
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Attributed COA audit findings, legal resolutions, and official responses.
                 </p>
               </div>
               <a
                 href={`mailto:records@domain.ph?subject=${encodeURIComponent(
                   `Official Response / Clearance — ${candidate.full_name}`
                 )}`}
-                className="inline-flex min-h-[36px] items-center gap-1.5 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)] sm:self-auto"
+                className="inline-flex min-h-[38px] items-center gap-1.5 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)] sm:self-auto"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Right of Reply: records@domain.ph</span>
@@ -1421,6 +1315,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   <DossierRecordRow
                     key={item.id}
                     item={item}
+                    isPrimaryLive={isItemPrimaryLive(item)}
                     onFlagCorrection={openCorrectionFor}
                   />
                 ))}
@@ -1507,6 +1402,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   <DossierRecordRow
                     key={item.id}
                     item={item}
+                    isPrimaryLive={isItemPrimaryLive(item)}
                     onFlagCorrection={openCorrectionFor}
                   />
                 ))}
@@ -1537,6 +1433,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                   <DossierRecordRow
                     key={item.id}
                     item={item}
+                    isPrimaryLive={isItemPrimaryLive(item)}
                     onFlagCorrection={openCorrectionFor}
                   />
                 ))}
@@ -1549,19 +1446,18 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
       {/* 04. PRIMARY SOURCE VAULT (DUAL ORIGINAL + WAYBACK ARCHIVE LINKS) */}
       <section
         id="section-vault"
-        className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
+        className="scroll-mt-24 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4"
       >
-        <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
+        <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-baseline sm:justify-between">
           <div>
-            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              04. Primary Source Vault (Zero Link Rot)
+            <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+              04. Primary Source Vault
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Every citation stores both the original government/news URL and a permanent Internet
-              Archive Wayback Machine snapshot.
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Every citation stores both the original URL and a Wayback Machine snapshot.
             </p>
           </div>
-          <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+          <span className="font-mono text-sm tabular-nums text-[var(--text-secondary)]">
             {vaultEntries.length} archived {vaultEntries.length === 1 ? 'citation' : 'citations'}
           </span>
         </div>
@@ -1571,10 +1467,10 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
             <li
               id={`vault-${src.id}`}
               key={src.id}
-              className="scroll-mt-24 flex flex-col gap-3 py-3.5 first:pt-1 last:pb-1 lg:flex-row lg:items-center lg:justify-between"
+              className="scroll-mt-24 flex flex-col gap-3 py-4 first:pt-1 last:pb-1 lg:flex-row lg:items-center lg:justify-between"
             >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-[var(--text-secondary)]">
                   <span className="font-mono font-semibold text-[var(--text-primary)]">
                     {src.documentType}
                   </span>
@@ -1591,29 +1487,31 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
                     </>
                   )}
                 </div>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">{src.title}</p>
+                <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">{src.title}</p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 font-mono text-xs shrink-0">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-xs sm:text-sm shrink-0">
                 <a
                   href={src.originalUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-[var(--accent-blue)] whitespace-nowrap hover:border-[var(--accent-blue)]"
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3.5 py-1.5 whitespace-nowrap hover:border-[var(--accent-blue)] ${
+                    src.isPrimaryLive ? 'text-[var(--accent-blue)]' : 'text-[var(--text-secondary)] opacity-80'
+                  }`}
                 >
                   <FileCheck2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Original URL</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <span>{src.isPrimaryLive ? 'Original URL' : 'Original URL (Offline)'}</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
                 <a
                   href={src.archiveUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-3 py-1.5 font-semibold text-[var(--status-verified)] whitespace-nowrap hover:opacity-85"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-primary)] px-3.5 py-1.5 font-semibold text-[var(--status-verified)] whitespace-nowrap hover:opacity-85"
                 >
                   <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Wayback Snapshot</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
             </li>

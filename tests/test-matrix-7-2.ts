@@ -24,7 +24,7 @@ async function runMatrix() {
   const biasedInput = {
     title: 'Corrupt and lazy politician stole public flood funds',
     factual_summary: 'This crooked official ruined the province by wasting budget.',
-    source_url: 'https://www.coa.gov.ph/reports/annual-audit-reports/cebu-province-2025',
+    source_url: 'https://www.philstar.com/the-freeman/cebu-news/2025/12/03/2491587/coa-flags-p50m-unused-facilities',
   };
   const neutralityCheck = evaluateRa10175Neutrality(biasedInput);
   const tc1Passed = neutralityCheck.passed === false && neutralityCheck.reasons.length >= 2;
@@ -59,7 +59,7 @@ async function runMatrix() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      candidate_id: 'cand-nat-pres-1',
+      candidate_id: 'cand-nat-sen-1',
       section_type: 'project',
       summary: 'This politician is terrible and built nothing for our barangay!',
       source_url: '',
@@ -79,7 +79,7 @@ async function runMatrix() {
   // ==========================================
   // TC-04: Primary source URL returns 404 Not Found after ingestion
   // ==========================================
-  const candRes = await fetch(`${BASE_URL}/api/candidates/tomas-alcaraz`);
+  const candRes = await fetch(`${BASE_URL}/api/candidates/risa-hontiveros`);
   const candData = await candRes.json();
   const offlineSource = candData.sources?.find((s: any) => s.is_primary_live === false);
   const fallbackUrl = resolveWaybackUrl(offlineSource?.archive_url, offlineSource?.original_url ?? '');

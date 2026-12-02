@@ -11,9 +11,8 @@ export function Footer() {
               BantayRecord
             </p>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
-              Non-partisan Philippine public record &amp; voter intelligence platform aligned with
-              UN SDG #16 (Targets 16.6, 16.7, and 16.10). Zero political advertisements or paid
-              candidate placements.
+              Non-partisan Philippine voter intelligence platform. Objective public records with zero
+              political advertising or paid placements.
             </p>
           </div>
 
@@ -76,7 +75,9 @@ export function Footer() {
               Direct Source Attribution · Wayback Machine Archiving · Human Editorial Review
             </span>
           </div>
-          <p className="tabular-nums">May 8, 2028 Elections · Cebu Province &amp; National Coverage</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Verified Public Records &amp; Wayback Citations
+          </p>
         </div>
       </div>
     </footer>

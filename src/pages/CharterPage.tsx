@@ -127,13 +127,10 @@ export function CharterPage() {
       {/* INSTITUTIONAL HEADER & UTILITY CHAPTER STRIP */}
       <header className="space-y-6 border-b border-[var(--border-hairline)] pb-8">
         <div className="space-y-3">
-          <p className="text-xs font-medium text-[var(--text-secondary)]">
-            UN SDG 16 (Targets 16.6, 16.7, 16.10) · Binding Public Governance Charter
-          </p>
           <h1 className="max-w-3xl font-display text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl text-balance">
             Editorial Independence &amp; Funding Charter
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+          <p className="max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">
             BantayRecord operates strictly as a non-partisan public record directory. This charter
             publishes our binding anti-capture rules, annual donor ledger above ₱10,000, AI
             extraction guardrails, and standardized Context Tag methodology.
@@ -184,47 +181,47 @@ export function CharterPage() {
 
         {/* 4-Column Charter Attestation Strip */}
         <dl className="grid grid-cols-2 divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          <div className="p-4">
-            <dt className="text-xs font-medium text-[var(--text-secondary)]">
+          <div className="p-4 sm:p-5">
+            <dt className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
               Political Ads &amp; Paid Slots
             </dt>
             <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--status-verified)]">
               ₱0
             </dd>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Strictly prohibited by charter
             </p>
           </div>
-          <div className="p-4">
-            <dt className="text-xs font-medium text-[var(--text-secondary)]">
+          <div className="p-4 sm:p-5">
+            <dt className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
               Public Disclosure Floor
             </dt>
             <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
               &gt;₱10,000
             </dd>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Annual open donor ledger
             </p>
           </div>
-          <div className="p-4">
-            <dt className="text-xs font-medium text-[var(--text-secondary)]">
+          <div className="p-4 sm:p-5">
+            <dt className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
               Response Review Window
             </dt>
             <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--accent-blue)]">
               48 Hours
             </dd>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Verified clearances &amp; NSSDCs
             </p>
           </div>
-          <div className="p-4">
-            <dt className="text-xs font-medium text-[var(--text-secondary)]">
+          <div className="p-4 sm:p-5">
+            <dt className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
               Human Editor Sign-Off
             </dt>
             <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--text-primary)]">
               100%
             </dd>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Zero autonomous AI publishing
             </p>
           </div>
@@ -274,7 +271,7 @@ export function CharterPage() {
           {GOVERNANCE_PILLARS.map((pillar, idx) => (
             <article
               key={pillar.index}
-              className={`p-5 space-y-2 ${
+              className={`p-5 sm:p-6 space-y-2 ${
                 idx >= 2 ? 'md:border-t md:border-[var(--border-hairline)]' : ''
               } ${idx % 2 === 1 ? 'md:border-l md:border-[var(--border-hairline)]' : ''}`}
             >
@@ -284,7 +281,7 @@ export function CharterPage() {
               <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
                 {pillar.title}
               </h3>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{pillar.body}</p>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{pillar.body}</p>
             </article>
           ))}
         </div>
@@ -526,18 +523,18 @@ export function CharterPage() {
                   className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-12 md:gap-6"
                 >
                   <dt className="md:col-span-4 space-y-1">
-                    <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                    <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                       Tag {String(index + 1).padStart(2, '0')}
                     </span>
-                    <p className="font-display text-sm font-bold text-[var(--accent-blue)]">
+                    <p className="font-display text-base font-bold text-[var(--accent-blue)]">
                       {tag.tag}
                     </p>
                   </dt>
                   <dd className="md:col-span-8 space-y-1.5">
-                    <p className="text-xs leading-relaxed text-[var(--text-primary)]">
+                    <p className="text-sm leading-relaxed text-[var(--text-primary)]">
                       {tag.definition}
                     </p>
-                    <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                    <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
                       <span className="font-semibold text-[var(--text-primary)]">
                         Qualifying Documentary Trigger:{' '}
                       </span>

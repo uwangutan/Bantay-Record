@@ -137,26 +137,20 @@ export function HowToPage() {
   return (
     <div className="space-y-12">
       {/* Page Header */}
-      <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-          <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-blue)]">
-            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            User Guide &amp; Civic Handbook
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>May 8, 2028 Elections</span>
-          <span aria-hidden="true">·</span>
-          <span>Plain Language &amp; AI Tools</span>
+      <section className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent-blue)]">
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          <span>User Guide &amp; Civic Handbook</span>
         </div>
 
         <div className="max-w-3xl space-y-2">
           <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
             BantayRecord User Guide
           </h1>
-          <p className="text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-            A comprehensive, layperson-friendly manual for Filipino voters. Learn how to locate your local ballot,
-            understand profile headers, decode legal and audit terminology with our <strong>Highlight-to-Explain</strong> tool,
-            and inspect candidate records without political spin.
+          <p className="text-base leading-relaxed text-[var(--text-secondary)]">
+            A clear manual for Filipino voters. Learn how to locate your local ballot,
+            understand profile headers, decode legal terminology with <strong>Highlight-to-Explain</strong>,
+            and inspect candidate records.
           </p>
         </div>
 
@@ -298,9 +292,9 @@ export function HowToPage() {
                 <span className="font-mono text-[11px] text-[var(--accent-blue)]">/</span>
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)] max-w-2xl">
-                The main hub of the platform. Type in your Barangay or City to see your exact ballot sheet.
-                View candidates running for President, Senator, Provincial Governor, District Representative,
-                and Mayor.
+                The main hub of the platform. Type in your Barangay, City, or a Candidate&rsquo;s name to see
+                your ballot sheet or jump straight to a candidate dossier across President, Senator, Provincial
+                Governor, District Representative, and Mayor races.
               </p>
             </div>
             <Link to="/" className="inline-flex min-h-[36px] items-center gap-1 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:border-[var(--accent-blue)]">
@@ -406,20 +400,19 @@ export function HowToPage() {
           </p>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div className="space-y-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4">
+            <div className="space-y-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-5">
               <div className="flex items-center gap-2 font-display text-sm font-bold text-[var(--text-primary)]">
                 <MapPin className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
-                <span>1. Barangay Search &amp; Quick Shortcuts</span>
+                <span>1. Barangay, City, or Candidate Search</span>
               </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Type your barangay or city into the search box. Alternatively, click any of the pre-set buttons
-                (like <em>Brgy. Lahug · Cebu City North</em> or <em>Brgy. Lawaan I · Talisay City</em>) to instantly
-                switch jurisdictions.
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                Type your barangay, city, or a candidate&rsquo;s name into the search box. Pick a locality to load
+                its full ballot, or pick a candidate to open their verified dossier directly.
               </p>
-              <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 text-xs text-[var(--text-secondary)] font-mono">
-                Lahug &rarr; Shows Cebu North District Rep (Cabrera)
+              <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs sm:text-sm text-[var(--text-secondary)] font-mono">
+                Lahug &rarr; Shows Cebu City North District Rep (del Mar)
                 <br />
-                Guadalupe &rarr; Shows Cebu South District Rep (Osmeña-Reyes)
+                Hontiveros / Garcia &rarr; Jumps to matching candidate dossiers
               </div>
             </div>
 
@@ -476,7 +469,7 @@ export function HowToPage() {
           </div>
 
           <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-5 space-y-4">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="font-mono font-bold text-[var(--text-primary)] bg-[var(--bg-surface)] px-2 py-0.5 rounded border border-[var(--border-hairline)]">
                 ① Ballot #1
               </span>
@@ -485,85 +478,75 @@ export function HowToPage() {
               <span aria-hidden="true">·</span>
               <span className="text-[var(--text-secondary)]">③ Province of Cebu</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[var(--text-secondary)]">④ One Cebu Party (1-CEBU)</span>
+              <span className="text-[var(--text-secondary)]">④ One Cebu Party</span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 text-[var(--accent-gold)] font-semibold">
-                <Pin className="h-3 w-3" aria-hidden="true" />
-                ⑤ Active Campaign Pin
+                <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                ⑤ Pinned
               </span>
             </div>
 
             <div>
               <h3 className="font-display text-2xl font-bold text-[var(--text-primary)]">
-                ⑥ Roberto Luis Kintanar
+                ⑥ Gwendolyn F. Garcia
               </h3>
-              <p className="font-mono text-xs text-[var(--text-secondary)]">
-                ⑦ KINTANAR, Bob (1-CEBU) · Public Office Record Dossier
+              <p className="text-sm text-[var(--text-secondary)]">
+                Public Office Record Dossier
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--status-verified)]">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>⑧ Verified by Editorial Desk — November 2026</span>
+            <div className="inline-flex items-center gap-1.5 rounded border border-[var(--status-verified)] bg-[var(--bg-surface)] px-3 py-1 text-xs sm:text-sm font-semibold text-[var(--status-verified)]">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>⑦ Verified December 2025</span>
             </div>
           </div>
 
           {/* Explanation Key */}
-          <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 text-xs">
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
+          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 text-sm">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">① Ballot Number (e.g., Ballot #1)</p>
               <p className="text-[var(--text-secondary)]">
-                The exact number COMELEC assigns to this candidate on the official paper ballot. This tells you
-                exactly which oval to shade on election day.
+                The exact number COMELEC assigns to this candidate on the official paper ballot.
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">② Office Sought (Role)</p>
               <p className="text-[var(--text-secondary)]">
-                The specific elective office they are running for (e.g. Governor, Mayor, District Representative,
-                Senator, or President).
+                The elective office they are running for (Governor, Mayor, District Representative, Senator, or President).
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">③ Jurisdiction / Where They Are From</p>
               <p className="text-[var(--text-secondary)]">
-                The geographic boundary of voters who can vote for them (e.g. <em>Province of Cebu</em> for Governor,
-                or <em>Cebu 1st District</em> for Congress, or <em>National</em> for Senate).
+                The geographic area of voters for this seat (e.g. <em>Province of Cebu</em>, <em>Cebu 1st District</em>, or <em>National</em>).
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">④ Party or Coalition</p>
               <p className="text-[var(--text-secondary)]">
-                The registered political party or coalition sponsoring the candidate's certificate of candidacy.
+                The registered political party or coalition sponsoring the candidate.
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
-              <p className="font-bold text-[var(--text-primary)]">⑤ Active Campaign Pin</p>
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
+              <p className="font-bold text-[var(--text-primary)]">⑤ Pinned (Active Campaign Mode)</p>
               <p className="text-[var(--text-secondary)]">
-                Indicates that the candidate's campaign is actively registered with COMELEC for the May 8, 2028 election cycle.
+                Highlights candidates with an active election campaign filing when Active Mode is toggled on.
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">⑥ Full Legal Name</p>
               <p className="text-[var(--text-secondary)]">
-                The official legal name of the candidate as recorded in civil registry and court filings.
+                The official legal name of the candidate as recorded in public filings.
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
-              <p className="font-bold text-[var(--text-primary)]">⑦ Ballot Name / Moniker</p>
-              <p className="text-[var(--text-secondary)]">
-                The nickname or abbreviated title that actually appears printed on the physical automated ballot.
-              </p>
-            </div>
-
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-3 space-y-1">
-              <p className="font-bold text-[var(--text-primary)]">⑧ Last Verified Date</p>
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1 sm:col-span-2">
+              <p className="font-bold text-[var(--text-primary)]">⑦ Last Verified Date</p>
               <p className="text-[var(--text-secondary)]">
                 The date our research desk last checked primary sources, court filings, and COA audits for this candidate.
               </p>
@@ -1037,8 +1020,8 @@ export function HowToPage() {
             <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
               <h3 className="font-display text-xs font-bold text-[var(--text-primary)]">1. One-Click Race Presets</h3>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Instantly load key races like <em>Cebu Governor (Kintanar vs. Villanueva)</em>,
-                <em>Cebu City Mayor (Magbanua vs. Gomez)</em>, or <em>District Representatives</em>.
+                Instantly load key races like <em>Cebu Governor (Garcia vs. Baricuatro)</em>,
+                <em>Cebu City Mayor (Garcia vs. Archival)</em>, or <em>District Representatives</em>.
               </p>
             </div>
 
@@ -1076,7 +1059,7 @@ export function HowToPage() {
           {[
             {
               q: 'Is BantayRecord affiliated with any political candidate or government agency?',
-              a: 'No. BantayRecord is completely independent and non-partisan. We operate under UN Sustainable Development Goal #16 (Peace, Justice, and Strong Institutions) to provide transparent, unbiased public records.',
+              a: 'No. BantayRecord is completely independent and non-partisan, dedicated to transparent, unbiased public records.',
             },
             {
               q: 'Can a candidate or politician pay to hide bad records or boost their profile?',

@@ -1,4 +1,4 @@
-import { count } from 'drizzle-orm';
+import { count, eq, inArray } from 'drizzle-orm';
 import {
   MOCK_CANDIDATES,
   MOCK_COMMUNITY_SUBMISSIONS,
@@ -14,6 +14,29 @@ import {
   locations,
   sources,
 } from './schema.ts';
+
+const LEGACY_PLACEHOLDER_SLUGS = [
+  'tomas-alcaraz',
+  'clarissa-dizon',
+  'roberto-kintanar',
+  'marco-villanueva',
+  'patricia-osmena-reyes',
+  'noel-cabrera',
+  'elena-magbanua',
+  'paolo-gomez',
+  'danilo-aquino',
+];
+
+const LEGACY_PLACEHOLDER_SOURCE_IDS = [
+  'src-coa-cebu-2025',
+  'src-lgu-cebu-seal',
+  'src-house-hb4182',
+  'src-comelec-coc-2028',
+  'src-sec-ibp-registry',
+  'src-senate-sb1904',
+  'src-coa-cebucity-2025',
+  'src-ombudsman-clearance',
+];
 
 let seedPromise: Promise<void> | null = null;
 
@@ -76,81 +99,126 @@ export async function ensureDatabaseSeeded(): Promise<void> {
           .onConflictDoNothing();
       }
 
-      const [{ value: srcCount }] = await db.select({ value: count() }).from(sources);
-      if (srcCount === 0) {
+      // Detect if the database still contains old placeholder/synthetic records so we cleanly replace them
+      const [{ value: legacySourceCount }] = await db
+        .select({ value: count() })
+        .from(sources)
+        .where(inArray(sources.id, LEGACY_PLACEHOLDER_SOURCE_IDS));
+
+      const [{ value: legacyCandidateCount }] = await db
+        .select({ value: count() })
+        .from(candidates)
+        .where(inArray(candidates.slug, LEGACY_PLACEHOLDER_SLUGS));
+
+      if (legacySourceCount > 0 || legacyCandidateCount > 0) {
+        await db.transaction(async (tx) => {
+          await tx.delete(dossierItems);
+          await tx.delete(communitySubmissions);
+          await tx.delete(candidates);
+          await tx.delete(sources);
+        });
+      }
+
+      await db
+        .insert(sources)
+        .values(
+          MOCK_SOURCES.map((s) => ({
+            id: s.id,
+            title: s.title,
+            publisher: s.publisher,
+            documentType: s.document_type,
+            publishedDate: s.published_date,
+            originalUrl: s.original_url,
+            archiveUrl: s.archive_url,
+            snapshotTimestamp: s.snapshot_timestamp,
+            isPrimaryLive: s.is_primary_live,
+          }))
+        )
+        .onConflictDoNothing();
+
+      await db
+        .insert(candidates)
+        .values(
+          MOCK_CANDIDATES.map((c) => ({
+            id: c.id,
+            slug: c.slug,
+            ballotNumber: c.ballot_number,
+            fullName: c.full_name,
+            ballotName: c.ballot_name,
+            partyOrCoalition: c.party_or_coalition,
+            officeSought: c.office_sought,
+            scope: c.scope,
+            candidateType: c.candidate_type,
+            province: c.province ?? null,
+            congressionalDistrict: c.congressional_district ?? null,
+            cityMunicipality: c.city_municipality ?? null,
+            isActiveCampaignPinned: c.is_active_campaign_pinned,
+            lastVerifiedAt: c.last_verified_at,
+            verifiedByDesk: c.verified_by_desk,
+            summaryMetrics: c.summary_metrics,
+            challengerRecords: c.challenger_records ?? null,
+          }))
+        )
+        .onConflictDoNothing();
+
+      const allItems = MOCK_CANDIDATES.flatMap((c) => c.dossier_items);
+      if (allItems.length > 0) {
         await db
-          .insert(sources)
+          .insert(dossierItems)
           .values(
-            MOCK_SOURCES.map((s) => ({
-              id: s.id,
-              title: s.title,
-              publisher: s.publisher,
-              documentType: s.document_type,
-              publishedDate: s.published_date,
-              originalUrl: s.original_url,
-              archiveUrl: s.archive_url,
-              snapshotTimestamp: s.snapshot_timestamp,
-              isPrimaryLive: s.is_primary_live,
+            allItems.map((i) => ({
+              id: i.id,
+              candidateId: i.candidate_id,
+              sectionType: i.section_type,
+              title: i.title,
+              factualSummary: i.factual_summary,
+              statusBadge: i.status_badge,
+              suggestedContextTag: i.suggested_context_tag,
+              contextNote: i.context_note,
+              budgetPhp: i.budget_php ?? null,
+              timeline: i.timeline ?? null,
+              recordDate: i.record_date ?? null,
+              sourceId: i.source_id,
+              sourceUrl: i.source_url,
+              archiveUrl: i.archive_url ?? null,
+              editorialStatus: i.editorial_status,
+              verifiedBy: i.verified_by ?? null,
+              verifiedAt: i.verified_at ?? null,
+              communityVerified: Boolean(i.community_verified),
+              officialResponse: i.official_response ?? null,
             }))
           )
           .onConflictDoNothing();
       }
 
-      const [{ value: candCount }] = await db.select({ value: count() }).from(candidates);
-      if (candCount === 0) {
-        await db
-          .insert(candidates)
-          .values(
-            MOCK_CANDIDATES.map((c) => ({
-              id: c.id,
-              slug: c.slug,
-              ballotNumber: c.ballot_number,
-              fullName: c.full_name,
-              ballotName: c.ballot_name,
-              partyOrCoalition: c.party_or_coalition,
-              officeSought: c.office_sought,
-              scope: c.scope,
-              candidateType: c.candidate_type,
-              province: c.province ?? null,
-              congressionalDistrict: c.congressional_district ?? null,
-              cityMunicipality: c.city_municipality ?? null,
-              isActiveCampaignPinned: c.is_active_campaign_pinned,
-              lastVerifiedAt: c.last_verified_at,
-              verifiedByDesk: c.verified_by_desk,
-              summaryMetrics: c.summary_metrics,
-              challengerRecords: c.challenger_records ?? null,
-            }))
-          )
-          .onConflictDoNothing();
-
-        const allItems = MOCK_CANDIDATES.flatMap((c) => c.dossier_items);
-        if (allItems.length > 0) {
+      // Sync summaryMetrics for seeded incumbents based on actual published dossier items
+      const existingCandidates = await db.select().from(candidates);
+      const publishedRows = await db.select().from(dossierItems);
+      for (const cand of existingCandidates) {
+        if (cand.candidateType !== 'incumbent') continue;
+        const candItems = publishedRows.filter(
+          (i) => i.candidateId === cand.id && i.editorialStatus === 'published' && !i.deletedAt
+        );
+        const promises = candItems.filter((i) => i.sectionType === 'promise');
+        const projects = candItems.filter((i) => i.sectionType === 'project');
+        const flags = candItems.filter(
+          (i) =>
+            i.sectionType === 'audit_controversy' &&
+            (i.statusBadge === 'COA Flagged' || i.statusBadge === 'Under Investigation')
+        );
+        const nextMetrics = {
+          ...cand.summaryMetrics,
+          promises_total: promises.length,
+          promises_completed: promises.filter((p) => p.statusBadge === 'Completed').length,
+          projects_completed: projects.filter((p) => p.statusBadge === 'Completed').length,
+          projects_active: projects.filter((p) => p.statusBadge === 'In Progress').length,
+          coa_flags_count: flags.length,
+        };
+        if (JSON.stringify(nextMetrics) !== JSON.stringify(cand.summaryMetrics)) {
           await db
-            .insert(dossierItems)
-            .values(
-              allItems.map((i) => ({
-                id: i.id,
-                candidateId: i.candidate_id,
-                sectionType: i.section_type,
-                title: i.title,
-                factualSummary: i.factual_summary,
-                statusBadge: i.status_badge,
-                suggestedContextTag: i.suggested_context_tag,
-                contextNote: i.context_note,
-                budgetPhp: i.budget_php ?? null,
-                timeline: i.timeline ?? null,
-                recordDate: i.record_date ?? null,
-                sourceId: i.source_id,
-                sourceUrl: i.source_url,
-                archiveUrl: i.archive_url ?? null,
-                editorialStatus: i.editorial_status,
-                verifiedBy: i.verified_by ?? null,
-                verifiedAt: i.verified_at ?? null,
-                communityVerified: Boolean(i.community_verified),
-                officialResponse: i.official_response ?? null,
-              }))
-            )
-            .onConflictDoNothing();
+            .update(candidates)
+            .set({ summaryMetrics: nextMetrics })
+            .where(eq(candidates.id, cand.id));
         }
       }
 
