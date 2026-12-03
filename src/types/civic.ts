@@ -65,6 +65,7 @@ export interface EditorialAuditLogEntry {
   entity_id: string;
   verified_by_editor_id: number;
   editor_display_name: string;
+  editor_is_active?: boolean;
   details: Record<string, unknown> | null;
   created_at: string;
 }
@@ -118,8 +119,11 @@ export interface DossierItem {
   archive_url?: string;
   editorial_status: EditorialStatus;
   verified_by?: string;
+  editor_pen_name?: string | null;
   verified_by_editor_id?: number | null;
   verified_at?: string;
+  updated_by_editor_id?: number | null;
+  updated_at?: string;
   community_verified?: boolean;
   official_response?: OfficialResponseEntry | null;
 }

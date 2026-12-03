@@ -2,6 +2,8 @@ import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Code2,
   ExternalLink,
   Globe,
@@ -16,6 +18,7 @@ import {
   Sparkles,
   Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -36,9 +39,11 @@ import {
   rejectEditorialDraft,
   toggleEditorStatus,
   updateEditorProfileName,
+  updateEditorRole,
 } from '../lib/api';
 import { auth, googleAuthProvider } from '../lib/firebase';
 import { formatStandardizedEditorName } from '../lib/nameFormat';
+import { toPlainLanguageError } from '../lib/plainErrors';
 import { Link } from '../lib/router';
 import type {
   Candidate,
@@ -71,6 +76,50 @@ Section 3.2: Audit verification of the Provincial Agricultural Cold-Chain Hub in
 
 const SAMPLE_OPINIONATED_TEXT = `CORRUPT AND LAZY OFFICIALS AT IT AGAIN?! Shocking outrage over the Cebu City drainage project! Politicians clearly stole or wasted money, even though DPWH Region VII's official Oct 2026 progress bulletin states that Phase 2 of the Guadalupe Riverbox Culvert (₱78.4M) is 65% complete and awaiting National Historical Commission heritage clearance near the old bridge abutment.`;
 
+function DismissibleNotice({
+  tone,
+  message,
+  onDismiss,
+}: {
+  tone: 'error' | 'success';
+  message: string;
+  onDismiss: () => void;
+}) {
+  const isError = tone === 'error';
+  return (
+    <div
+      role={isError ? 'alert' : 'status'}
+      className={`flex items-start justify-between gap-3 rounded-md border px-4 py-3 text-xs font-medium ${
+        isError
+          ? 'border-[var(--accent-red)] bg-[var(--bg-surface)] text-[var(--accent-red)]'
+          : 'border-[var(--status-verified)] bg-[var(--bg-surface)] text-[var(--status-verified)]'
+      }`}
+    >
+      <div className="flex items-start gap-2 min-w-0">
+        {isError ? (
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        )}
+        <span className="leading-relaxed">{message}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss message"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--text-secondary)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)] cursor-pointer"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function formatDateLabel(raw?: string | null): string | null {
+  if (!raw) return null;
+  return raw.slice(0, 10);
+}
+
 export function EditorialDeskPage() {
   const [authReady, setAuthReady] = useState(false);
   const [idToken, setIdToken] = useState<string | null>(null);
@@ -79,7 +128,7 @@ export function EditorialDeskPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
-  // Standardized Name Profile state (all fields optional for Pen Name support)
+  // Standardized Name Profile state (Full name required; pen name optional for public attribution)
   const [firstName, setFirstName] = useState('');
   const [middleInitial, setMiddleInitial] = useState('');
   const [lastName, setLastName] = useState('');
@@ -96,6 +145,9 @@ export function EditorialDeskPage() {
   const [invitePen, setInvitePen] = useState('');
   const [inviteMfa, setInviteMfa] = useState(true);
   const [inviting, setInviting] = useState(false);
+  const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
+  const [showRevokedAccounts, setShowRevokedAccounts] = useState(false);
+  const [auditLogTab, setAuditLogTab] = useState<'active' | 'revoked'>('active');
 
   // Queue & Workbench state
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -140,6 +192,7 @@ export function EditorialDeskPage() {
         status_badge: DossierStatusBadge;
         suggested_context_tag: string;
         context_note: string;
+        record_date: string;
       }
     >
   >({});
@@ -221,6 +274,7 @@ export function EditorialDeskPage() {
             status_badge: item.status_badge,
             suggested_context_tag: item.suggested_context_tag ?? '',
             context_note: item.context_note ?? '',
+            record_date: item.record_date ?? '',
           };
         }
       }
@@ -230,7 +284,6 @@ export function EditorialDeskPage() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setAuthError(null);
       if (!user) {
         setIdToken(null);
         setEditorProfile(null);
@@ -238,6 +291,7 @@ export function EditorialDeskPage() {
         return;
       }
 
+      setAuthError(null);
       try {
         const token = await user.getIdToken();
         const verified = await getAuthenticatedEditor(token);
@@ -253,9 +307,10 @@ export function EditorialDeskPage() {
         setIdToken(null);
         setEditorProfile(null);
         setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Public registration is disabled. Only Super Admin-invited accounts may sign in.'
+          toPlainLanguageError(
+            err,
+            'Access denied: Your Google account has not been invited or its access was revoked by the Super Admin.'
+          )
         );
         await signOut(auth).catch(() => {});
       } finally {
@@ -265,19 +320,31 @@ export function EditorialDeskPage() {
     return () => unsubscribe();
   }, [loadDeskData]);
 
+  useEffect(() => {
+    if (!authError) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAuthError(null);
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [authError]);
+
   const handleGoogleSignIn = async () => {
     setAuthError(null);
     setAuthBusy(true);
     try {
       await signInWithPopup(auth, googleAuthProvider);
     } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in could not be completed.');
+      setAuthError(
+        toPlainLanguageError(err, 'Google sign-in could not be completed. Please try again.')
+      );
     } finally {
       setAuthBusy(false);
     }
   };
 
   const handleSignOut = async () => {
+    setAuthError(null);
     await signOut(auth);
     setIdToken(null);
     setEditorProfile(null);
@@ -286,25 +353,31 @@ export function EditorialDeskPage() {
   const handleSaveOwnName = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!idToken) return;
+    if (!firstName.trim() || !lastName.trim()) {
+      setActionErr('Please enter both your first name and last name. Pen name is optional.');
+      return;
+    }
     setProfileSaving(true);
     setActionErr(null);
     setActionMsg(null);
     try {
       const res = await updateEditorProfileName(idToken, {
-        firstName,
-        middleInitial,
-        lastName,
-        penName,
+        firstName: firstName.trim(),
+        middleInitial: middleInitial.trim(),
+        lastName: lastName.trim(),
+        penName: penName.trim(),
       });
       setEditorProfile(res.editor);
       setFirstName(res.editor.first_name ?? '');
       setMiddleInitial(res.editor.middle_initial ?? '');
       setLastName(res.editor.last_name ?? '');
       setPenName(res.editor.pen_name ?? '');
-      setActionMsg(`Standardized editor attribution updated to "${res.editor.display_name}".`);
+      setActionMsg(
+        `Editor profile saved. Public entry attribution is set to "${res.editor.display_name}".`
+      );
       await loadDeskData(idToken, res.editor);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Failed to update name.');
+      setActionErr(toPlainLanguageError(err, 'Could not save your profile name. Please try again.'));
     } finally {
       setProfileSaving(false);
     }
@@ -313,21 +386,25 @@ export function EditorialDeskPage() {
   const handleInviteEditor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!idToken || !editorProfile) return;
+    if (!inviteFirst.trim() || !inviteLast.trim()) {
+      setActionErr('Full name (first name and last name) is required when inviting an editor.');
+      return;
+    }
     setInviting(true);
     setActionErr(null);
     setActionMsg(null);
     try {
       const res = await inviteEditor(idToken, {
-        email: inviteEmail,
+        email: inviteEmail.trim(),
         role: inviteRole,
-        firstName: inviteFirst,
-        middleInitial: inviteMiddle,
-        lastName: inviteLast,
-        penName: invitePen,
+        firstName: inviteFirst.trim(),
+        middleInitial: inviteMiddle.trim(),
+        lastName: inviteLast.trim(),
+        penName: invitePen.trim(),
         mfaEnforced: inviteMfa,
       });
       setActionMsg(
-        `Provisioned invite-only ${res.editor.role} account for ${res.editor.email} (${res.editor.display_name}).`
+        `Invited ${res.editor.email} as ${res.editor.role === 'super_admin' ? 'Super Admin' : 'Editor'} (Public attribution: ${res.editor.display_name}).`
       );
       setInviteEmail('');
       setInviteFirst('');
@@ -336,20 +413,44 @@ export function EditorialDeskPage() {
       setInvitePen('');
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Failed to invite editor.');
+      setActionErr(toPlainLanguageError(err, 'Could not invite that editor. Please check the details and try again.'));
     } finally {
       setInviting(false);
+    }
+  };
+
+  const handleChangeEditorRole = async (targetId: number, nextRole: EditorRole) => {
+    if (!idToken || !editorProfile) return;
+    setActionErr(null);
+    setActionMsg(null);
+    setUpdatingRoleId(targetId);
+    try {
+      const res = await updateEditorRole(idToken, targetId, nextRole);
+      setActionMsg(
+        `Updated ${res.editor.email} role to ${res.editor.role === 'super_admin' ? 'Super Admin' : 'Editor'}.`
+      );
+      await loadDeskData(idToken, editorProfile);
+    } catch (err: unknown) {
+      setActionErr(toPlainLanguageError(err, 'Could not change the user role. Please try again.'));
+    } finally {
+      setUpdatingRoleId(null);
     }
   };
 
   const handleToggleEditor = async (targetId: number, nextActive: boolean) => {
     if (!idToken || !editorProfile) return;
     setActionErr(null);
+    setActionMsg(null);
     try {
-      await toggleEditorStatus(idToken, targetId, nextActive);
+      const res = await toggleEditorStatus(idToken, targetId, nextActive);
+      setActionMsg(
+        nextActive
+          ? `Restored access for ${res.editor.email}.`
+          : `Revoked access for ${res.editor.email}. Moved to Revoked Accounts.`
+      );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Failed to update editor access.');
+      setActionErr(toPlainLanguageError(err, 'Could not update editor access. Please try again.'));
     }
   };
 
@@ -370,7 +471,9 @@ export function EditorialDeskPage() {
       setExtractRawText('');
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setExtractError(err instanceof Error ? err.message : 'Extraction failed.');
+      setExtractError(
+        toPlainLanguageError(err, 'Could not extract records from that source. Try pasting a text excerpt manually.')
+      );
     } finally {
       setExtracting(false);
     }
@@ -391,11 +494,13 @@ export function EditorialDeskPage() {
       setDiscoveredSources(res.discovered);
       if (res.discovered.length === 0) {
         setDiscoverError(
-          'No directly resolvable public https:// URLs were returned for this query. Try another focus filter or enter a primary URL manually.'
+          'No matching public web links were found for this filter. Try another category or enter a source link manually.'
         );
       }
     } catch (err: unknown) {
-      setDiscoverError(err instanceof Error ? err.message : 'Discovery failed.');
+      setDiscoverError(
+        toPlainLanguageError(err, 'Record search could not be completed right now. Please try again.')
+      );
     } finally {
       setDiscovering(false);
     }
@@ -417,11 +522,13 @@ export function EditorialDeskPage() {
       });
       setLastExtraction(res);
       setActionMsg(
-        `Scraped ${src.hostname} (${res.scrapedVia ?? 'live'}) -> staged ${res.createdDraftsCount} draft(s).`
+        `Scraped ${src.hostname} and staged ${res.createdDraftsCount} draft(s) for review.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setExtractError(err instanceof Error ? err.message : 'Scrape failed.');
+      setExtractError(
+        toPlainLanguageError(err, 'Could not read that source webpage. Try loading the link and pasting an excerpt.')
+      );
     } finally {
       setExtracting(false);
     }
@@ -448,18 +555,18 @@ export function EditorialDeskPage() {
         succeededUrls += 1;
         setLastExtraction(res);
       } catch (err: unknown) {
-        errors.push(`${src.hostname}: ${err instanceof Error ? err.message : 'failed'}`);
+        errors.push(`${src.hostname}: ${toPlainLanguageError(err, 'could not read this link')}`);
       }
     }
 
     await loadDeskData(idToken, editorProfile);
     if (succeededUrls > 0) {
       setActionMsg(
-        `Batch scraped ${succeededUrls}/${targets.length} discovered sources -> ${totalCreated} draft record(s) staged for verification.`
+        `Imported ${totalCreated} draft record(s) from ${succeededUrls} of ${targets.length} sources for verification.`
       );
     }
     if (errors.length > 0) {
-      setExtractError(`Partial batch warnings: ${errors.join(' | ')}`);
+      setExtractError(`Some links could not be read automatically: ${errors.join(' · ')}`);
     }
     setBatchScraping(false);
   };
@@ -477,13 +584,14 @@ export function EditorialDeskPage() {
         status_badge: edit.status_badge,
         suggested_context_tag: edit.suggested_context_tag.trim() || null,
         context_note: edit.context_note.trim() || null,
+        record_date: edit.record_date.trim() || null,
       });
       setActionMsg(
-        `Published to PostgreSQL and logged under Editor ID #${editorProfile.id} (${editorProfile.display_name}).`
+        `Published record under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Publish failed.');
+      setActionErr(toPlainLanguageError(err, 'Could not publish this draft. Please check your entries and try again.'));
     }
   };
 
@@ -500,14 +608,15 @@ export function EditorialDeskPage() {
         status_badge: edit.status_badge,
         suggested_context_tag: edit.suggested_context_tag.trim() || null,
         context_note: edit.context_note.trim() || null,
+        record_date: edit.record_date.trim() || null,
       });
       setEditingPublishedId(null);
       setActionMsg(
-        `Edited in PostgreSQL and logged under Editor ID #${editorProfile.id} (${editorProfile.display_name}).`
+        `Saved edits under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Edit failed.');
+      setActionErr(toPlainLanguageError(err, 'Could not save your edits. Please try again.'));
     }
   };
 
@@ -522,11 +631,13 @@ export function EditorialDeskPage() {
         await deleteDossierItem(idToken, itemId);
       }
       setActionMsg(
-        `Archived/deleted record in PostgreSQL and logged under Editor ID #${editorProfile.id}.`
+        isDraft
+          ? `Removed draft under ${editorProfile.pen_name || editorProfile.display_name}.`
+          : `Archived record under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Delete failed.');
+      setActionErr(toPlainLanguageError(err, 'Could not remove that record. Please try again.'));
     }
   };
 
@@ -542,12 +653,12 @@ export function EditorialDeskPage() {
       await decideCommunitySubmission(idToken, submissionId, decision, note);
       setActionMsg(
         decision === 'approve'
-          ? `Community submission verified, archived, and merged under Editor ID #${editorProfile.id}.`
-          : `Community submission rejected and logged under Editor ID #${editorProfile.id}.`
+          ? `Community submission verified and merged under ${editorProfile.pen_name || editorProfile.display_name}.`
+          : `Community submission rejected and logged under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(err instanceof Error ? err.message : 'Action failed.');
+      setActionErr(toPlainLanguageError(err, 'Could not process that submission. Please try again.'));
     }
   };
 
@@ -594,20 +705,52 @@ export function EditorialDeskPage() {
           status_badge: res.item.status_badge,
           suggested_context_tag: res.item.suggested_context_tag ?? '',
           context_note: res.item.context_note ?? '',
+          record_date: res.item.record_date ?? '',
         },
       }));
       setActionMsg(
-        `Official Response statement attached to dossier record and logged under Editor ID #${editorProfile.id}.`
+        `Official response attached and logged under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
       setActionErr(
-        err instanceof Error ? err.message : 'Failed to append Official Response statement.'
+        toPlainLanguageError(err, 'Could not attach the official response. Please check the fields and try again.')
       );
     } finally {
       setSavingResponse(false);
     }
   };
+
+  const activeEditors = useMemo(
+    () => invitedEditors.filter((ed) => ed.is_active),
+    [invitedEditors]
+  );
+  const revokedEditors = useMemo(
+    () => invitedEditors.filter((ed) => !ed.is_active),
+    [invitedEditors]
+  );
+
+  const activeAuditLogs = useMemo(
+    () =>
+      auditLogs.filter(
+        (log) =>
+          log.editor_is_active !== false &&
+          log.action !== 'editor_revoke' &&
+          log.action !== 'editor_reactivate'
+      ),
+    [auditLogs]
+  );
+  const revokedAuditLogs = useMemo(
+    () =>
+      auditLogs.filter(
+        (log) =>
+          log.editor_is_active === false ||
+          log.action === 'editor_revoke' ||
+          log.action === 'editor_reactivate'
+      ),
+    [auditLogs]
+  );
+  const displayedAuditLogs = auditLogTab === 'active' ? activeAuditLogs : revokedAuditLogs;
 
   const pendingSubmissions = submissions.filter((s) => s.status === 'pending_review');
   const displayedSubmissions =
@@ -616,6 +759,16 @@ export function EditorialDeskPage() {
     publishedCandidateFilter === 'all'
       ? publishedItems
       : publishedItems.filter((i) => i.candidate_id === publishedCandidateFilter);
+
+  const ownFullName = editorProfile
+    ? [
+        editorProfile.first_name,
+        editorProfile.middle_initial ? `${editorProfile.middle_initial}.` : null,
+        editorProfile.last_name,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
 
   const scrollToDeskSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -641,9 +794,10 @@ export function EditorialDeskPage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="text-right text-xs">
               <p className="font-semibold text-[var(--status-verified)]">
-                {editorProfile.display_name} · ID #{editorProfile.id}
+                {ownFullName || editorProfile.display_name} · ID #{editorProfile.id}
               </p>
               <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+                {editorProfile.pen_name ? `Pen Name: ${editorProfile.pen_name} · ` : ''}
                 {editorProfile.role === 'super_admin' ? 'Super Admin' : 'Editor'} ·{' '}
                 {secondFactor ? `2FA (${secondFactor})` : '2FA Policy Enforced'}
               </p>
@@ -659,6 +813,58 @@ export function EditorialDeskPage() {
           </div>
         )}
       </header>
+
+      {/* Sign-In Failure Dialogue Box */}
+      {authError && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="auth-error-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAuthError(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-md border border-[var(--accent-red)] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert
+                  className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-red)]"
+                  aria-hidden="true"
+                />
+                <div>
+                  <h2
+                    id="auth-error-dialog-title"
+                    className="font-display text-base font-bold text-[var(--text-primary)]"
+                  >
+                    Sign-In Could Not Be Completed
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {authError}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                aria-label="Close sign-in error dialog"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex justify-end border-t border-[var(--border-hairline)] pt-3">
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                className="min-h-[38px] rounded-md bg-[var(--accent-blue)] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                OK, Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Invite-Only Firebase Auth Gate (Zero public signup!) */}
       {!authReady ? (
@@ -683,13 +889,11 @@ export function EditorialDeskPage() {
           </div>
 
           {authError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-md border border-[var(--accent-red)] bg-[var(--bg-primary)] p-3 text-xs text-[var(--accent-red)]"
-            >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{authError}</span>
-            </div>
+            <DismissibleNotice
+              tone="error"
+              message={authError}
+              onDismiss={() => setAuthError(null)}
+            />
           )}
 
           <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -712,22 +916,18 @@ export function EditorialDeskPage() {
       ) : (
         <>
           {actionMsg && (
-            <div
-              role="status"
-              className="flex items-center gap-2 rounded-md border border-[var(--status-verified)] bg-[var(--bg-surface)] px-4 py-3 text-xs font-medium text-[var(--status-verified)]"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{actionMsg}</span>
-            </div>
+            <DismissibleNotice
+              tone="success"
+              message={actionMsg}
+              onDismiss={() => setActionMsg(null)}
+            />
           )}
           {actionErr && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 rounded-md border border-[var(--accent-red)] bg-[var(--bg-surface)] px-4 py-3 text-xs font-medium text-[var(--accent-red)]"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{actionErr}</span>
-            </div>
+            <DismissibleNotice
+              tone="error"
+              message={actionErr}
+              onDismiss={() => setActionErr(null)}
+            />
           )}
 
           {/* Editorial Queue Status Strip & Section Navigation */}
@@ -811,15 +1011,15 @@ export function EditorialDeskPage() {
             <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-                  Standardized Editor Attribution (Optional Fields / Pen Name)
+                  Editor Profile &amp; Public Attribution
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Enter structured name parts for automatic formatting (First M. Last), or leave
-                  real-name fields blank and provide a Pen Name for public dossier attribution.
+                  Your full name is required on the Editorial Desk. You may also set an optional Pen
+                  Name to display publicly on candidate dossiers instead of your full name.
                 </p>
               </div>
               <span className="font-mono text-xs text-[var(--accent-blue)]">
-                Preview: {previewOwnDisplayName}
+                Public Attribution: {previewOwnDisplayName}
               </span>
             </div>
 
@@ -829,10 +1029,11 @@ export function EditorialDeskPage() {
             >
               <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  First Name (Optional)
+                  First Name *
                 </label>
                 <input
                   type="text"
+                  required
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   placeholder="e.g., Andrea"
@@ -841,7 +1042,7 @@ export function EditorialDeskPage() {
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  M.I. (Optional)
+                  M.I. (Opt.)
                 </label>
                 <input
                   type="text"
@@ -854,10 +1055,11 @@ export function EditorialDeskPage() {
               </div>
               <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  Last Name (Optional)
+                  Last Name *
                 </label>
                 <input
                   type="text"
+                  required
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   placeholder="e.g., Navarro"
@@ -872,7 +1074,7 @@ export function EditorialDeskPage() {
                   type="text"
                   value={penName}
                   onChange={(e) => setPenName(e.target.value)}
-                  placeholder="Overrides real name"
+                  placeholder="Shown publicly instead"
                   className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                 />
               </div>
@@ -897,12 +1099,12 @@ export function EditorialDeskPage() {
                     Super Admin — Invite-Only Editor Provisioning (RBAC)
                   </h2>
                   <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    Pre-approve Google accounts to grant Editorial Desk access. Unlisted accounts
-                    are rejected automatically.
+                    Full name is required for every invited account; Pen Name is optional if the
+                    editor prefers not to show their real name publicly.
                   </p>
                 </div>
                 <span className="font-mono text-xs text-[var(--text-secondary)]">
-                  Formatted Name Preview: {previewInviteDisplayName}
+                  Public Attribution Preview: {previewInviteDisplayName}
                 </span>
               </div>
 
@@ -912,7 +1114,7 @@ export function EditorialDeskPage() {
               >
                 <div className="sm:col-span-4">
                   <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                    Pre-Approved Google Email
+                    Pre-Approved Google Email *
                   </label>
                   <input
                     type="email"
@@ -925,12 +1127,14 @@ export function EditorialDeskPage() {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                    First (Opt.)
+                    First Name *
                   </label>
                   <input
                     type="text"
+                    required
                     value={inviteFirst}
                     onChange={(e) => setInviteFirst(e.target.value)}
+                    placeholder="First"
                     className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                 </div>
@@ -943,29 +1147,32 @@ export function EditorialDeskPage() {
                     maxLength={2}
                     value={inviteMiddle}
                     onChange={(e) => setInviteMiddle(e.target.value)}
+                    placeholder="M"
                     className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                    Last (Opt.)
+                    Last Name *
                   </label>
                   <input
                     type="text"
+                    required
                     value={inviteLast}
                     onChange={(e) => setInviteLast(e.target.value)}
+                    placeholder="Last"
                     className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                    Pen Name (Opt.)
+                    Pen Name (Optional)
                   </label>
                   <input
                     type="text"
                     value={invitePen}
                     onChange={(e) => setInvitePen(e.target.value)}
-                    placeholder="Optional pen name"
+                    placeholder="Shown publicly instead"
                     className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                 </div>
@@ -1009,57 +1216,167 @@ export function EditorialDeskPage() {
                 </div>
               </form>
 
-              <div className="overflow-x-auto border-t border-[var(--border-hairline)] pt-3">
-                <table className="w-full text-left text-xs">
-                  <thead className="text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
-                    <tr>
-                      <th className="py-2 pr-3 font-semibold">Editor ID</th>
-                      <th className="py-2 pr-3 font-semibold">Email</th>
-                      <th className="py-2 pr-3 font-semibold">Display Attribution</th>
-                      <th className="py-2 pr-3 font-semibold">Role</th>
-                      <th className="py-2 pr-3 font-semibold">Status</th>
-                      <th className="py-2 font-semibold text-right">Access</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-hairline)]">
-                    {invitedEditors.map((ed) => (
-                      <tr key={ed.id}>
-                        <td className="py-2 pr-3 font-mono tabular-nums text-[var(--text-primary)]">
-                          #{ed.id}
-                        </td>
-                        <td className="py-2 pr-3 font-mono text-[var(--text-primary)]">
-                          {ed.email}
-                        </td>
-                        <td className="py-2 pr-3 text-[var(--text-primary)]">{ed.display_name}</td>
-                        <td className="py-2 pr-3 font-mono text-[var(--text-secondary)]">
-                          {ed.role}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <span
-                            className={
-                              ed.is_active
-                                ? 'font-medium text-[var(--status-verified)]'
-                                : 'font-medium text-[var(--accent-red)]'
-                            }
-                          >
-                            {ed.is_active ? 'Active' : 'Revoked'}
-                          </span>
-                        </td>
-                        <td className="py-2 text-right">
-                          {ed.id !== editorProfile.id && (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleEditor(ed.id, !ed.is_active)}
-                              className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
-                            >
-                              {ed.is_active ? 'Revoke' : 'Restore'}
-                            </button>
-                          )}
-                        </td>
+              <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                    Active Accounts ({activeEditors.length})
+                  </h3>
+                  {revokedEditors.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRevokedAccounts((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <span>Revoked Accounts ({revokedEditors.length})</span>
+                      {showRevokedAccounts ? (
+                        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
+                      <tr>
+                        <th className="py-2 pr-3 font-semibold">Editor ID</th>
+                        <th className="py-2 pr-3 font-semibold">Email</th>
+                        <th className="py-2 pr-3 font-semibold">Full Name</th>
+                        <th className="py-2 pr-3 font-semibold">Pen Name</th>
+                        <th className="py-2 pr-3 font-semibold">Role</th>
+                        <th className="py-2 font-semibold text-right">Access</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-hairline)]">
+                      {activeEditors.map((ed) => {
+                        const edFullName = [
+                          ed.first_name,
+                          ed.middle_initial ? `${ed.middle_initial}.` : null,
+                          ed.last_name,
+                        ]
+                          .filter(Boolean)
+                          .join(' ');
+                        const isSelf = ed.id === editorProfile.id;
+                        return (
+                          <tr key={ed.id}>
+                            <td className="py-2 pr-3 font-mono tabular-nums text-[var(--text-primary)]">
+                              #{ed.id}
+                            </td>
+                            <td className="py-2 pr-3 font-mono text-[var(--text-primary)]">
+                              {ed.email}
+                            </td>
+                            <td className="py-2 pr-3 text-[var(--text-primary)]">
+                              {edFullName || ed.display_name}
+                            </td>
+                            <td className="py-2 pr-3 text-[var(--text-secondary)]">
+                              {ed.pen_name ? (
+                                <span className="font-medium text-[var(--text-primary)]">
+                                  {ed.pen_name}
+                                </span>
+                              ) : (
+                                <span className="italic">Using full name</span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-3">
+                              {isSelf ? (
+                                <span className="font-mono text-[var(--text-secondary)]">
+                                  {ed.role === 'super_admin' ? 'Super Admin (You)' : 'Editor (You)'}
+                                </span>
+                              ) : (
+                                <select
+                                  aria-label={`Change role for ${ed.email}`}
+                                  value={ed.role}
+                                  disabled={updatingRoleId === ed.id}
+                                  onChange={(e) =>
+                                    handleChangeEditorRole(ed.id, e.target.value as EditorRole)
+                                  }
+                                  className="min-h-[30px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2 py-1 text-xs font-medium text-[var(--text-primary)] disabled:opacity-50"
+                                >
+                                  <option value="editor">Editor</option>
+                                  <option value="super_admin">Super Admin</option>
+                                </select>
+                              )}
+                            </td>
+                            <td className="py-2 text-right">
+                              {!isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleEditor(ed.id, false)}
+                                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-red)] hover:border-[var(--accent-red)] cursor-pointer"
+                                >
+                                  Revoke
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {showRevokedAccounts && revokedEditors.length > 0 && (
+                  <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
+                    <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
+                      Revoked Accounts ({revokedEditors.length})
+                    </h4>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
+                          <tr>
+                            <th className="py-1.5 pr-3 font-semibold">Editor ID</th>
+                            <th className="py-1.5 pr-3 font-semibold">Email</th>
+                            <th className="py-1.5 pr-3 font-semibold">Full Name</th>
+                            <th className="py-1.5 pr-3 font-semibold">Pen Name</th>
+                            <th className="py-1.5 pr-3 font-semibold">Role</th>
+                            <th className="py-1.5 font-semibold text-right">Access</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-hairline)]">
+                          {revokedEditors.map((ed) => {
+                            const edFullName = [
+                              ed.first_name,
+                              ed.middle_initial ? `${ed.middle_initial}.` : null,
+                              ed.last_name,
+                            ]
+                              .filter(Boolean)
+                              .join(' ');
+                            return (
+                              <tr key={ed.id}>
+                                <td className="py-2 pr-3 font-mono tabular-nums text-[var(--text-secondary)]">
+                                  #{ed.id}
+                                </td>
+                                <td className="py-2 pr-3 font-mono text-[var(--text-secondary)]">
+                                  {ed.email}
+                                </td>
+                                <td className="py-2 pr-3 text-[var(--text-secondary)]">
+                                  {edFullName || ed.display_name}
+                                </td>
+                                <td className="py-2 pr-3 text-[var(--text-secondary)]">
+                                  {ed.pen_name || '—'}
+                                </td>
+                                <td className="py-2 pr-3 font-mono text-[var(--text-secondary)]">
+                                  {ed.role}
+                                </td>
+                                <td className="py-2 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleEditor(ed.id, true)}
+                                    className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--status-verified)] hover:border-[var(--status-verified)] cursor-pointer"
+                                  >
+                                    Restore
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -1149,7 +1466,11 @@ export function EditorialDeskPage() {
               </div>
 
               {discoverError && (
-                <p className="text-xs text-[var(--accent-red)]">{discoverError}</p>
+                <DismissibleNotice
+                  tone="error"
+                  message={discoverError}
+                  onDismiss={() => setDiscoverError(null)}
+                />
               )}
 
               {discoveredSummary && (
@@ -1317,13 +1638,11 @@ export function EditorialDeskPage() {
               </div>
 
               {extractError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-md border border-[var(--accent-red)] bg-[var(--bg-primary)] p-3 text-xs text-[var(--accent-red)]"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{extractError}</span>
-                </div>
+                <DismissibleNotice
+                  tone="error"
+                  message={extractError}
+                  onDismiss={() => setExtractError(null)}
+                />
               )}
 
               {lastExtraction && (
@@ -1388,8 +1707,12 @@ export function EditorialDeskPage() {
                     status_badge: item.status_badge,
                     suggested_context_tag: item.suggested_context_tag ?? '',
                     context_note: item.context_note ?? '',
+                    record_date: item.record_date ?? '',
                   };
                   const jsonOpen = expandedDraftJsonId === item.id;
+                  const draftEditorName =
+                    item.editor_pen_name || item.verified_by || editorProfile.display_name;
+                  const draftEditedDate = formatDateLabel(item.updated_at);
 
                   return (
                     <article
@@ -1423,9 +1746,22 @@ export function EditorialDeskPage() {
                           {item.record_date && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono">{item.record_date}</span>
+                              <span className="font-mono">Occurred: {item.record_date}</span>
                             </>
                           )}
+                          {draftEditedDate && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">Edited: {draftEditedDate}</span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Editor:{' '}
+                            <strong className="font-semibold text-[var(--text-primary)]">
+                              {draftEditorName}
+                            </strong>
+                          </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono text-[var(--accent-red)]">
                             editorial_status: {item.editorial_status}
@@ -1572,7 +1908,7 @@ export function EditorialDeskPage() {
                           </select>
                         </div>
 
-                        <div className="sm:col-span-2">
+                        <div>
                           <label className="block text-xs font-semibold text-[var(--text-primary)]">
                             Context Note (External Governance Factors)
                           </label>
@@ -1587,6 +1923,23 @@ export function EditorialDeskPage() {
                             }
                             placeholder="Optional objective explanation"
                             className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Date Occurred (YYYY-MM-DD)
+                          </label>
+                          <input
+                            type="text"
+                            value={edit.record_date}
+                            onChange={(e) =>
+                              setItemEdits((prev) => ({
+                                ...prev,
+                                [item.id]: { ...edit, record_date: e.target.value },
+                              }))
+                            }
+                            placeholder="e.g., 2025-05-12"
+                            className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
                           />
                         </div>
                       </div>
@@ -1804,6 +2157,8 @@ export function EditorialDeskPage() {
                 const isEditing = editingPublishedId === item.id;
                 const isAttachingResponse = officialResponseItemId === item.id;
                 const edit = itemEdits[item.id];
+                const editedDate = formatDateLabel(item.updated_at || item.verified_at);
+                const itemEditorName = item.editor_pen_name || item.verified_by;
                 return (
                   <div key={item.id} className="p-4 space-y-3">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1817,6 +2172,22 @@ export function EditorialDeskPage() {
                           </Link>
                           <span aria-hidden="true">·</span>
                           <span>{item.status_badge}</span>
+                          {item.record_date && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">
+                                Occurred: {item.record_date}
+                              </span>
+                            </>
+                          )}
+                          {editedDate && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">
+                                Edited: {editedDate}
+                              </span>
+                            </>
+                          )}
                           {item.official_response && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -1826,11 +2197,12 @@ export function EditorialDeskPage() {
                               </span>
                             </>
                           )}
-                          {item.verified_by_editor_id && (
+                          {itemEditorName && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono text-[var(--status-verified)]">
-                                verified_by_editor_id: #{item.verified_by_editor_id}
+                              <span className="text-[var(--status-verified)]">
+                                Editor:{' '}
+                                <strong className="font-semibold">{itemEditorName}</strong>
                               </span>
                             </>
                           )}
@@ -2117,7 +2489,7 @@ export function EditorialDeskPage() {
                             ))}
                           </select>
                         </div>
-                        <div className="sm:col-span-2">
+                        <div>
                           <label className="block text-xs font-semibold text-[var(--text-primary)]">
                             Context Note
                           </label>
@@ -2133,13 +2505,30 @@ export function EditorialDeskPage() {
                             className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 text-xs text-[var(--text-primary)]"
                           />
                         </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                            Date Occurred (YYYY-MM-DD)
+                          </label>
+                          <input
+                            type="text"
+                            value={edit.record_date}
+                            onChange={(e) =>
+                              setItemEdits((prev) => ({
+                                ...prev,
+                                [item.id]: { ...edit, record_date: e.target.value },
+                              }))
+                            }
+                            placeholder="e.g., 2025-05-12"
+                            className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 font-mono text-xs text-[var(--text-primary)]"
+                          />
+                        </div>
                         <div className="flex justify-end sm:col-span-2">
                           <button
                             type="button"
                             onClick={() => handleSavePublishedEdit(item.id)}
                             className="min-h-[36px] rounded bg-[var(--accent-blue)] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
                           >
-                            Save Edit &amp; Log Editor ID
+                            Save Edit &amp; Log Editor
                           </button>
                         </div>
                       </div>
@@ -2152,11 +2541,38 @@ export function EditorialDeskPage() {
 
           {/* PostgreSQL Internal Audit Accountability Log */}
           <section id="desk-audit-log" className="scroll-mt-24 space-y-3">
-            <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
-              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-                Internal Editorial Accountability Log (PostgreSQL)
-              </h2>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  Internal Editorial Accountability Log
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAuditLogTab('active')}
+                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    auditLogTab === 'active'
+                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  Active Account Logs ({activeAuditLogs.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuditLogTab('revoked')}
+                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    auditLogTab === 'revoked'
+                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  Revoked / Old Account Logs ({revokedAuditLogs.length})
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
@@ -2165,21 +2581,22 @@ export function EditorialDeskPage() {
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Timestamp</th>
                     <th className="px-4 py-2.5 font-semibold">Action</th>
-                    <th className="px-4 py-2.5 font-semibold">verified_by_editor_id</th>
+                    <th className="px-4 py-2.5 font-semibold">Editor ID</th>
                     <th className="px-4 py-2.5 font-semibold">Editor Attribution</th>
                     <th className="px-4 py-2.5 font-semibold">Entity</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {auditLogs.length === 0 ? (
+                  {displayedAuditLogs.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-4 text-[var(--text-secondary)]">
-                        No editorial mutations logged yet. Publish, edit, attach an official
-                        response, or delete a record to log an accountable audit entry.
+                        {auditLogTab === 'active'
+                          ? 'No active editorial mutations logged yet. Publish, edit, attach an official response, or delete a record to log an accountable audit entry.'
+                          : 'No revoked or old account log entries.'}
                       </td>
                     </tr>
                   ) : (
-                    auditLogs.map((log) => (
+                    displayedAuditLogs.map((log) => (
                       <tr key={log.id}>
                         <td className="px-4 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
                           {new Date(log.created_at).toLocaleString()}

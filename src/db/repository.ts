@@ -57,7 +57,19 @@ function mapSourceRow(row: typeof sources.$inferSelect): ArchivedSource {
   };
 }
 
-function mapDossierItemRow(row: typeof dossierItems.$inferSelect): DossierItem {
+function resolveEditorAttribution(editor: typeof editors.$inferSelect | undefined): string | undefined {
+  if (!editor) return undefined;
+  return editor.penName?.trim() || editor.displayName;
+}
+
+function mapDossierItemRow(
+  row: typeof dossierItems.$inferSelect,
+  editorsById?: Map<number, typeof editors.$inferSelect>
+): DossierItem {
+  const editorId = row.updatedByEditorId ?? row.verifiedByEditorId ?? null;
+  const editorRow = editorId !== null ? editorsById?.get(editorId) : undefined;
+  const resolvedVerifiedBy = resolveEditorAttribution(editorRow) ?? row.verifiedBy ?? undefined;
+
   return {
     id: row.id,
     candidate_id: row.candidateId,
@@ -74,9 +86,12 @@ function mapDossierItemRow(row: typeof dossierItems.$inferSelect): DossierItem {
     source_url: row.sourceUrl,
     archive_url: row.archiveUrl ?? undefined,
     editorial_status: row.editorialStatus as DossierItem['editorial_status'],
-    verified_by: row.verifiedBy ?? undefined,
+    verified_by: resolvedVerifiedBy,
+    editor_pen_name: editorRow?.penName ?? null,
     verified_by_editor_id: row.verifiedByEditorId,
     verified_at: row.verifiedAt ?? undefined,
+    updated_by_editor_id: row.updatedByEditorId ?? null,
+    updated_at: row.updatedAt ? row.updatedAt.toISOString() : undefined,
     community_verified: row.communityVerified,
     official_response: row.officialResponse,
   };
@@ -240,6 +255,8 @@ export async function getBallotRepo(
       : allLocs[0] ?? null;
 
     const candRows = await db.select().from(candidates);
+    const editorRows = await db.select().from(editors);
+    const editorsById = new Map(editorRows.map((e) => [e.id, e]));
     const pubItemRows = await db
       .select()
       .from(dossierItems)
@@ -250,7 +267,7 @@ export async function getBallotRepo(
     const itemsByCand = new Map<string, DossierItem[]>();
     for (const r of pubItemRows) {
       const list = itemsByCand.get(r.candidateId) ?? [];
-      list.push(mapDossierItemRow(r));
+      list.push(mapDossierItemRow(r, editorsById));
       itemsByCand.set(r.candidateId, list);
     }
 
@@ -304,6 +321,8 @@ export async function getAllPublishedCandidatesRepo(query?: string): Promise<Can
   try {
     await ensureDatabaseSeeded();
     const candRows = await db.select().from(candidates);
+    const editorRows = await db.select().from(editors);
+    const editorsById = new Map(editorRows.map((e) => [e.id, e]));
     const pubItems = await db
       .select()
       .from(dossierItems)
@@ -314,7 +333,7 @@ export async function getAllPublishedCandidatesRepo(query?: string): Promise<Can
     const map = new Map<string, DossierItem[]>();
     for (const r of pubItems) {
       const list = map.get(r.candidateId) ?? [];
-      list.push(mapDossierItemRow(r));
+      list.push(mapDossierItemRow(r, editorsById));
       map.set(r.candidateId, list);
     }
     const all = candRows.map((c) => mapCandidateRow(c, map.get(c.id) ?? []));
@@ -344,6 +363,8 @@ export async function getCandidateBySlugRepo(
       .where(eq(candidates.slug, slug));
     if (!candRow) return null;
 
+    const editorRows = await db.select().from(editors);
+    const editorsById = new Map(editorRows.map((e) => [e.id, e]));
     const itemRows = await db
       .select()
       .from(dossierItems)
@@ -354,7 +375,7 @@ export async function getCandidateBySlugRepo(
           isNull(dossierItems.deletedAt)
         )
       );
-    const mappedItems = itemRows.map(mapDossierItemRow);
+    const mappedItems = itemRows.map((row) => mapDossierItemRow(row, editorsById));
     const usedIds = Array.from(new Set(mappedItems.map((i) => i.source_id)));
     const sourceRows =
       usedIds.length > 0
@@ -433,6 +454,9 @@ export async function updateEditorOwnNameRepo(
 ): Promise<EditorProfile> {
   try {
     const formatted = formatStandardizedEditorName(input);
+    if (!formatted.firstName || !formatted.lastName) {
+      throw new Error('First name and last name are required.');
+    }
     const [updated] = await db
       .update(editors)
       .set({
@@ -457,6 +481,9 @@ export async function updateEditorOwnNameRepo(
     return mapEditorRow(updated);
   } catch (error) {
     console.error('updateEditorOwnNameRepo failed:', error);
+    if (error instanceof Error && error.message.includes('required')) {
+      throw error;
+    }
     throw new Error('Failed to update standardized editor name.', { cause: error });
   }
 }
@@ -487,6 +514,9 @@ export async function inviteEditorRepo(
   try {
     const email = payload.email.trim().toLowerCase();
     const formatted = formatStandardizedEditorName(payload);
+    if (!formatted.firstName || !formatted.lastName) {
+      throw new Error('First name and last name are required.');
+    }
     const [upserted] = await db
       .insert(editors)
       .values({
@@ -534,7 +564,48 @@ export async function inviteEditorRepo(
     return mapEditorRow(upserted);
   } catch (error) {
     console.error('inviteEditorRepo failed:', error);
+    if (error instanceof Error && error.message.includes('required')) {
+      throw error;
+    }
     throw new Error('Failed to provision invited editor.', { cause: error });
+  }
+}
+
+export async function updateEditorRoleRepo(
+  superAdmin: EditorProfile,
+  targetEditorId: number,
+  role: EditorRole
+): Promise<EditorProfile> {
+  try {
+    const [existing] = await db
+      .select()
+      .from(editors)
+      .where(eq(editors.id, targetEditorId));
+    if (!existing) throw new Error('Editor not found.');
+
+    const [updated] = await db
+      .update(editors)
+      .set({ role })
+      .where(eq(editors.id, targetEditorId))
+      .returning();
+
+    await db.insert(editorialAuditLogs).values({
+      action: 'editor_role_change',
+      entityType: 'editor',
+      entityId: String(updated.id),
+      verifiedByEditorId: superAdmin.id,
+      editorDisplayName: superAdmin.display_name,
+      details: {
+        target_email: updated.email,
+        previous_role: existing.role,
+        new_role: role,
+      },
+    });
+
+    return mapEditorRow(updated);
+  } catch (error) {
+    console.error('updateEditorRoleRepo failed:', error);
+    throw new Error('Failed to update editor role.', { cause: error });
   }
 }
 
@@ -611,6 +682,8 @@ export async function getEditorialQueueRepo(): Promise<{
     await ensureDatabaseSeeded();
     const candRows = await db.select().from(candidates);
     const candMap = new Map(candRows.map((c) => [c.id, c]));
+    const editorRows = await db.select().from(editors);
+    const editorsById = new Map(editorRows.map((e) => [e.id, e]));
 
     const itemRows = await db
       .select()
@@ -623,7 +696,7 @@ export async function getEditorialQueueRepo(): Promise<{
     for (const row of itemRows) {
       const cand = candMap.get(row.candidateId);
       const mapped = {
-        ...mapDossierItemRow(row),
+        ...mapDossierItemRow(row, editorsById),
         candidate_name: cand?.fullName ?? 'Unknown Candidate',
         candidate_slug: cand?.slug ?? '',
       };
@@ -639,22 +712,26 @@ export async function getEditorialQueueRepo(): Promise<{
       .select()
       .from(editorialAuditLogs)
       .orderBy(desc(editorialAuditLogs.createdAt))
-      .limit(30);
+      .limit(80);
 
     return {
       draftItems,
       publishedItems,
       communitySubmissions: subRows.map(mapSubmissionRow),
-      auditLogs: logRows.map((l) => ({
-        id: l.id,
-        action: l.action,
-        entity_type: l.entityType,
-        entity_id: l.entityId,
-        verified_by_editor_id: l.verifiedByEditorId,
-        editor_display_name: l.editorDisplayName,
-        details: l.details ?? null,
-        created_at: l.createdAt.toISOString(),
-      })),
+      auditLogs: logRows.map((l) => {
+        const actor = editorsById.get(l.verifiedByEditorId);
+        return {
+          id: l.id,
+          action: l.action,
+          entity_type: l.entityType,
+          entity_id: l.entityId,
+          verified_by_editor_id: l.verifiedByEditorId,
+          editor_display_name: actor?.penName?.trim() || actor?.displayName || l.editorDisplayName,
+          editor_is_active: actor ? actor.isActive : true,
+          details: l.details ?? null,
+          created_at: l.createdAt.toISOString(),
+        };
+      }),
     };
   } catch (error) {
     console.error('getEditorialQueueRepo failed:', error);
@@ -684,6 +761,7 @@ export async function saveExtractedDraftsRepo(
       })
       .onConflictDoNothing();
 
+    const editorAttribution = editor.pen_name?.trim() || editor.display_name;
     const created: DossierItem[] = [];
     for (const ext of extraction.extracted_items) {
       if (!ext.title || !ext.factual_summary) continue;
@@ -710,6 +788,8 @@ export async function saveExtractedDraftsRepo(
           sourceUrl: source.original_url,
           archiveUrl: source.archive_url,
           editorialStatus: 'draft',
+          verifiedBy: editorAttribution,
+          verifiedByEditorId: editor.id,
           updatedByEditorId: editor.id,
           updatedAt: new Date(),
         })
@@ -720,11 +800,15 @@ export async function saveExtractedDraftsRepo(
         entityType: 'dossier_item',
         entityId: inserted.id,
         verifiedByEditorId: editor.id,
-        editorDisplayName: editor.display_name,
+        editorDisplayName: editorAttribution,
         details: { candidate_id: candidateId, title: inserted.title },
       });
 
-      created.push(mapDossierItemRow(inserted));
+      created.push({
+        ...mapDossierItemRow(inserted),
+        verified_by: editorAttribution,
+        editor_pen_name: editor.pen_name,
+      });
     }
     return created;
   } catch (error) {
@@ -742,6 +826,7 @@ export async function publishOrEditDossierItemRepo(
     status_badge: DossierStatusBadge;
     suggested_context_tag: string | null;
     context_note: string | null;
+    record_date?: string | null;
   },
   mode: 'publish' | 'edit'
 ): Promise<DossierItem | null> {
@@ -753,6 +838,12 @@ export async function publishOrEditDossierItemRepo(
     if (!existing) return null;
 
     const today = new Date().toISOString().slice(0, 10);
+    const editorAttribution = editor.pen_name?.trim() || editor.display_name;
+    const nextRecordDate =
+      updates.record_date !== undefined
+        ? updates.record_date
+        : existing.recordDate;
+
     const [updated] = await db
       .update(dossierItems)
       .set({
@@ -761,8 +852,9 @@ export async function publishOrEditDossierItemRepo(
         statusBadge: updates.status_badge,
         suggestedContextTag: updates.suggested_context_tag,
         contextNote: updates.context_note,
+        recordDate: nextRecordDate,
         editorialStatus: mode === 'publish' ? 'published' : existing.editorialStatus,
-        verifiedBy: mode === 'publish' ? editor.display_name : existing.verifiedBy,
+        verifiedBy: editorAttribution,
         verifiedByEditorId: editor.id,
         verifiedAt: mode === 'publish' ? today : existing.verifiedAt,
         updatedByEditorId: editor.id,
@@ -776,7 +868,7 @@ export async function publishOrEditDossierItemRepo(
       entityType: 'dossier_item',
       entityId: updated.id,
       verifiedByEditorId: editor.id,
-      editorDisplayName: editor.display_name,
+      editorDisplayName: editorAttribution,
       details: {
         candidate_id: updated.candidateId,
         title: updated.title,
@@ -785,7 +877,11 @@ export async function publishOrEditDossierItemRepo(
     });
 
     await recomputeCandidateMetrics(updated.candidateId);
-    return mapDossierItemRow(updated);
+    return {
+      ...mapDossierItemRow(updated),
+      verified_by: editorAttribution,
+      editor_pen_name: editor.pen_name,
+    };
   } catch (error) {
     console.error('publishOrEditDossierItemRepo failed:', error);
     throw new Error('Failed to update dossier record.', { cause: error });
@@ -806,12 +902,13 @@ export async function attachOfficialResponseRepo(
     if (!existing) return null;
 
     const today = new Date().toISOString().slice(0, 10);
+    const editorAttribution = editor.pen_name?.trim() || editor.display_name;
     const [updated] = await db
       .update(dossierItems)
       .set({
         officialResponse: responseEntry,
         statusBadge: nextStatusBadge ?? existing.statusBadge,
-        verifiedBy: editor.display_name,
+        verifiedBy: editorAttribution,
         verifiedByEditorId: editor.id,
         verifiedAt: today,
         updatedByEditorId: editor.id,
@@ -901,12 +998,14 @@ export async function decideCommunitySubmissionRepo(
       .where(eq(communitySubmissions.id, submissionId));
     if (!sub) return null;
 
+    const editorAttribution = editor.pen_name?.trim() || editor.display_name;
+
     if (decision === 'reject') {
       const [updated] = await db
         .update(communitySubmissions)
         .set({
           status: 'rejected',
-          reviewerNote: reviewerNote ?? `Rejected by ${editor.display_name}`,
+          reviewerNote: reviewerNote ?? `Rejected by ${editorAttribution}`,
           reviewedByEditorId: editor.id,
           reviewedAt: new Date(),
         })
@@ -918,7 +1017,7 @@ export async function decideCommunitySubmissionRepo(
         entityType: 'community_submission',
         entityId: updated.id,
         verifiedByEditorId: editor.id,
-        editorDisplayName: editor.display_name,
+        editorDisplayName: editorAttribution,
         details: { candidate_id: updated.candidateId },
       });
 
@@ -931,7 +1030,7 @@ export async function decideCommunitySubmissionRepo(
       .set({
         status: 'approved',
         archiveUrl: finalArchiveUrl,
-        reviewerNote: reviewerNote ?? `Verified & merged by ${editor.display_name}`,
+        reviewerNote: reviewerNote ?? `Verified & merged by ${editorAttribution}`,
         reviewedByEditorId: editor.id,
         reviewedAt: new Date(),
       })
@@ -964,13 +1063,13 @@ export async function decideCommunitySubmissionRepo(
       factualSummary: sub.summary,
       statusBadge: sub.sectionType === 'audit_controversy' ? 'COA Flagged' : 'In Progress',
       suggestedContextTag: null,
-      contextNote: `Community-Submitted & Editor-Verified by ${editor.display_name}.`,
+      contextNote: `Community-Submitted & Editor-Verified by ${editorAttribution}.`,
       recordDate: today,
       sourceId,
       sourceUrl: sub.sourceUrl,
       archiveUrl: finalArchiveUrl,
       editorialStatus: 'published',
-      verifiedBy: editor.display_name,
+      verifiedBy: editorAttribution,
       verifiedByEditorId: editor.id,
       verifiedAt: today,
       updatedByEditorId: editor.id,
@@ -983,7 +1082,7 @@ export async function decideCommunitySubmissionRepo(
       entityType: 'community_submission',
       entityId: updated.id,
       verifiedByEditorId: editor.id,
-      editorDisplayName: editor.display_name,
+      editorDisplayName: editorAttribution,
       details: { candidate_id: updated.candidateId, merged_item_id: newItemId },
     });
 

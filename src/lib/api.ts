@@ -187,6 +187,21 @@ export async function inviteEditor(
   });
 }
 
+export async function updateEditorRole(
+  token: string,
+  editorId: number,
+  role: EditorRole
+): Promise<{ ok: boolean; editor: EditorProfile }> {
+  return fetchJson(`/api/editorial/editors/${editorId}/role`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ role }),
+  });
+}
+
 export async function toggleEditorStatus(
   token: string,
   editorId: number,
@@ -280,6 +295,7 @@ export async function publishEditorialDraft(
     status_badge: DossierStatusBadge;
     suggested_context_tag: string | null;
     context_note: string | null;
+    record_date?: string | null;
   }
 ): Promise<{ ok: boolean; item: DossierItem }> {
   return fetchJson(`/api/editorial/drafts/${encodeURIComponent(draftId)}/publish`, {
@@ -301,6 +317,7 @@ export async function editDossierItem(
     status_badge: DossierStatusBadge;
     suggested_context_tag: string | null;
     context_note: string | null;
+    record_date?: string | null;
   }
 ): Promise<{ ok: boolean; item: DossierItem }> {
   return fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}`, {

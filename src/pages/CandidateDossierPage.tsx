@@ -125,7 +125,17 @@ function DossierRecordRow({
           {item.record_date && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono text-xs tabular-nums">{item.record_date}</span>
+              <span className="font-mono text-xs tabular-nums">
+                Occurred: {item.record_date}
+              </span>
+            </>
+          )}
+          {(item.updated_at || item.verified_at) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono text-xs tabular-nums">
+                Edited: {(item.updated_at ?? item.verified_at ?? '').slice(0, 10)}
+              </span>
             </>
           )}
         </div>
@@ -287,6 +297,17 @@ function DossierRecordRow({
         >
           <span>Source Vault</span>
         </a>
+        {(item.editor_pen_name || item.verified_by) && (
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+            <span aria-hidden="true">·</span>
+            <span>
+              Editor:{' '}
+              <strong className="font-medium text-[var(--text-primary)]">
+                {item.editor_pen_name || item.verified_by}
+              </strong>
+            </span>
+          </span>
+        )}
       </div>
     </article>
   );

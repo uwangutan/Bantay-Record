@@ -30,6 +30,7 @@ import {
   searchLocationsRepo,
   toggleEditorStatusRepo,
   updateEditorOwnNameRepo,
+  updateEditorRoleRepo,
 } from './src/db/repository.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import type {
@@ -963,10 +964,18 @@ ${cleanContext ? `Surrounding sentence: "${cleanContext}"` : ''}`;
 
   app.patch('/api/editorial/profile', requireEditorAuth, async (req: EditorRequest, res) => {
     try {
+      const firstName = sanitizePlainText(String(req.body?.firstName ?? ''), 40);
+      const lastName = sanitizePlainText(String(req.body?.lastName ?? ''), 40);
+      if (!firstName || !lastName) {
+        res.status(400).json({
+          error: 'First name and last name are required. Pen name is optional.',
+        });
+        return;
+      }
       const updated = await updateEditorOwnNameRepo(req.editor!.id, {
-        firstName: req.body?.firstName,
+        firstName,
         middleInitial: req.body?.middleInitial,
-        lastName: req.body?.lastName,
+        lastName,
         penName: req.body?.penName,
       });
       res.json({ ok: true, editor: updated });
@@ -1001,6 +1010,14 @@ ${cleanContext ? `Surrounding sentence: "${cleanContext}"` : ''}`;
           res.status(400).json({ error: 'Valid Google/institutional email address is required.' });
           return;
         }
+        const firstName = sanitizePlainText(String(req.body?.firstName ?? ''), 40);
+        const lastName = sanitizePlainText(String(req.body?.lastName ?? ''), 40);
+        if (!firstName || !lastName) {
+          res.status(400).json({
+            error: 'Full name (first name and last name) is required when inviting an editor.',
+          });
+          return;
+        }
         const role: EditorRole =
           req.body?.role === 'super_admin' ? 'super_admin' : 'editor';
         const mfaEnforced = req.body?.mfaEnforced !== false;
@@ -1008,15 +1025,43 @@ ${cleanContext ? `Surrounding sentence: "${cleanContext}"` : ''}`;
         const invited = await inviteEditorRepo(req.editor!, {
           email,
           role,
-          firstName: req.body?.firstName,
+          firstName,
           middleInitial: req.body?.middleInitial,
-          lastName: req.body?.lastName,
+          lastName,
           penName: req.body?.penName,
           mfaEnforced,
         });
         res.status(201).json({ ok: true, editor: invited });
       } catch (err: unknown) {
         res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to invite editor.' });
+      }
+    }
+  );
+
+  app.patch(
+    '/api/editorial/editors/:id/role',
+    requireEditorAuth,
+    requireSuperAdmin,
+    async (req: EditorRequest, res) => {
+      try {
+        const targetId = Number(req.params.id);
+        if (!Number.isInteger(targetId)) {
+          res.status(400).json({ error: 'Invalid editor ID.' });
+          return;
+        }
+        const rawRole = String(req.body?.role ?? '');
+        if (rawRole !== 'editor' && rawRole !== 'super_admin') {
+          res.status(400).json({ error: 'Role must be either editor or super_admin.' });
+          return;
+        }
+        if (targetId === req.editor!.id && rawRole !== 'super_admin') {
+          res.status(400).json({ error: 'Super Admin cannot demote their own active account.' });
+          return;
+        }
+        const updated = await updateEditorRoleRepo(req.editor!, targetId, rawRole as EditorRole);
+        res.json({ ok: true, editor: updated });
+      } catch (err: unknown) {
+        res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update editor role.' });
       }
     }
   );
@@ -1508,6 +1553,16 @@ ${sourceText}
       const badge = VALID_BADGES.includes(body.status_badge)
         ? (body.status_badge as DossierStatusBadge)
         : 'In Progress';
+      const rawRecordDate =
+        body.record_date !== undefined ? sanitizePlainText(String(body.record_date ?? ''), 16) : undefined;
+      const cleanRecordDate =
+        rawRecordDate === undefined
+          ? undefined
+          : /^\d{4}-\d{2}-\d{2}$/.test(rawRecordDate)
+            ? rawRecordDate
+            : rawRecordDate === ''
+              ? null
+              : undefined;
 
       const updated = await publishOrEditDossierItemRepo(
         req.editor!,
@@ -1522,6 +1577,7 @@ ${sourceText}
           context_note: body.context_note
             ? sanitizePlainText(String(body.context_note), 400)
             : null,
+          ...(cleanRecordDate !== undefined ? { record_date: cleanRecordDate } : {}),
         },
         'publish'
       );
@@ -1543,6 +1599,16 @@ ${sourceText}
       const badge = VALID_BADGES.includes(body.status_badge)
         ? (body.status_badge as DossierStatusBadge)
         : 'In Progress';
+      const rawRecordDate =
+        body.record_date !== undefined ? sanitizePlainText(String(body.record_date ?? ''), 16) : undefined;
+      const cleanRecordDate =
+        rawRecordDate === undefined
+          ? undefined
+          : /^\d{4}-\d{2}-\d{2}$/.test(rawRecordDate)
+            ? rawRecordDate
+            : rawRecordDate === ''
+              ? null
+              : undefined;
 
       const updated = await publishOrEditDossierItemRepo(
         req.editor!,
@@ -1557,6 +1623,7 @@ ${sourceText}
           context_note: body.context_note
             ? sanitizePlainText(String(body.context_note), 400)
             : null,
+          ...(cleanRecordDate !== undefined ? { record_date: cleanRecordDate } : {}),
         },
         'edit'
       );
