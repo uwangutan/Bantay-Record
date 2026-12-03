@@ -403,6 +403,7 @@ function ShareSummaryCardModal({
           `${candidate.full_name} (${candidate.ballot_name})`,
           `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
           `Election: ${electionMeta.electionLabel}`,
+          electionMeta.shortPositions,
           `Promises Completed: ${candidate.summary_metrics.promises_completed}/${candidate.summary_metrics.promises_total}`,
           `Projects: ${candidate.summary_metrics.projects_completed} completed, ${candidate.summary_metrics.projects_active} active`,
           `Active COA Audit Flags: ${candidate.summary_metrics.coa_flags_count}`,
@@ -423,6 +424,7 @@ function ShareSummaryCardModal({
           `${candidate.full_name} (${candidate.ballot_name})`,
           `Office: ${candidate.office_sought} · ${candidate.party_or_coalition}`,
           `Election: ${electionMeta.electionLabel}`,
+          electionMeta.shortPositions,
           `Public Registries: ${
             candidate.challenger_records?.filter((r) => r.tier === 1).length ?? 0
           } verified`,
@@ -938,6 +940,24 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           </div>
         </div>
 
+        {electionMeta.recentPositions.length > 0 && (
+          <div className="border-t border-[var(--border-hairline)] pt-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Recent Government Positions Held
+            </h2>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              {electionMeta.recentPositions.map((pos) => (
+                <div key={`${pos.role}-${pos.period}`} className="space-y-0.5">
+                  <dt className="text-sm font-semibold text-[var(--text-primary)]">{pos.role}</dt>
+                  <dd className="text-sm text-[var(--text-secondary)] tabular-nums">
+                    {pos.period}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
         {/* 4-Column Nutrition Label Summary Strip */}
         <div className="grid grid-cols-1 gap-6 border-t border-[var(--border-hairline)] pt-6 sm:grid-cols-2 lg:grid-cols-4">
           {!isChallenger ? (
@@ -1064,7 +1084,6 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           )}
         </div>
 
-        {/* Section Jump Navigation */}
         <nav
           aria-label="Dossier sections"
           className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border-hairline)] pt-5 text-sm font-semibold"
@@ -1104,8 +1123,8 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
         </nav>
       </section>
 
-      {/* BRANCH A: 4-SECTION INCUMBENT DOSSIER */}
       {!isChallenger ? (
+        /* BRANCH A: INCUMBENT ACCOUNTABILITY TEMPLATE */
         <div className="space-y-8">
           <section
             id="section-promises"

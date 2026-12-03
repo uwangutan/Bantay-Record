@@ -136,6 +136,9 @@ function BallotBracket({
                     <p className="mt-1 text-sm text-[var(--text-secondary)]">
                       {electionMeta.shortLabel}
                     </p>
+                    <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+                      {electionMeta.shortPositions}
+                    </p>
                   </div>
 
                   {/* Row 3: Nutrition Label Metrics in comfortable text-sm */}

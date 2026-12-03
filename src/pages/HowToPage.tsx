@@ -558,6 +558,13 @@ export function HowToPage() {
                 The date our research desk last checked primary sources, court filings, and COA audits for this candidate.
               </p>
             </div>
+
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1 sm:col-span-2">
+              <p className="font-bold text-[var(--text-primary)]">Recent Government Positions Held</p>
+              <p className="text-[var(--text-secondary)]">
+                Lists each candidate&rsquo;s recent elected or appointed public offices and years served, right above the summary strip on every dossier and comparison table.
+              </p>
+            </div>
           </div>
         </div>
       </section>

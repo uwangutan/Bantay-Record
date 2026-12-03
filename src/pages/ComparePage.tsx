@@ -216,6 +216,7 @@ function CompareShareModal({
         `\n• ${c.full_name} (${c.office_sought} · ${
           c.candidate_type === 'incumbent' ? 'Incumbent' : 'Challenger'
         } · ${getCandidateElectionMeta(c).shortLabel})`,
+        `  ${getCandidateElectionMeta(c).shortPositions}`,
         `  Promises tracked: ${c.summary_metrics.promises_completed}/${c.summary_metrics.promises_total} (${promises.length} itemized) | Projects: ${c.summary_metrics.projects_completed} done, ${c.summary_metrics.projects_active} active (${projects.length} itemized) | Active COA Flags: ${c.summary_metrics.coa_flags_count} (${audits.length} audit entries)`,
         `  Verified ${c.last_verified_at}: ${origin}/candidate/${c.slug}`,
       ].join('\n');
@@ -568,6 +569,44 @@ export function ComparePage() {
             </thead>
 
             <tbody className="divide-y divide-[var(--border-hairline)]">
+              {/* 0. RECENT GOVERNMENT POSITIONS HELD */}
+              <tr>
+                <td className="px-4 py-4 align-top">
+                  <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                    Recent Government Positions Held
+                  </span>
+                  <span className="mt-1 block text-[11px] text-[var(--text-secondary)]">
+                    Elected &amp; appointed offices prior to or during this cycle
+                  </span>
+                </td>
+
+                {comparedCandidates.map((cand) => {
+                  const positions = getCandidateElectionMeta(cand).recentPositions;
+                  return (
+                    <td key={cand.id} className="px-4 py-4 align-top">
+                      {positions.length === 0 ? (
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          No prior government office records listed.
+                        </p>
+                      ) : (
+                        <ul className="space-y-2 text-xs">
+                          {positions.map((pos) => (
+                            <li key={`${pos.role}-${pos.period}`}>
+                              <span className="block font-semibold text-[var(--text-primary)]">
+                                {pos.role}
+                              </span>
+                              <span className="block text-[var(--text-secondary)] tabular-nums">
+                                {pos.period}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+
               {/* 1. PROMISES & LEGISLATIVE BREAKDOWN DROPDOWN */}
               <tr>
                 <td className="px-4 py-4 align-top">
