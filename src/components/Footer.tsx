@@ -63,7 +63,17 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <strong className="font-semibold text-[var(--text-primary)]">
+            Research &amp; Verification Note:{' '}
+          </strong>
+          BantayRecord summaries and plain-language explanations are meant to help orient voters, not
+          replace your own research. Summaries are not exhaustive and may be incomplete or imperfect
+          as public records evolve—please open the linked primary sources, Wayback snapshots, and
+          official filings to verify facts directly before deciding.
+        </div>
+
+        <div className="mt-6 flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--status-verified)] shrink-0" aria-hidden="true" />
             <span>

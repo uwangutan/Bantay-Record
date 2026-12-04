@@ -286,6 +286,34 @@ export async function extractWithGemini(
   });
 }
 
+export async function createManualDraft(
+  token: string,
+  payload: {
+    candidate_id: string;
+    section_type: DossierSectionType;
+    title: string;
+    factual_summary: string;
+    status_badge: DossierStatusBadge;
+    source_url: string;
+    document_type?: DocumentType;
+    source_title?: string;
+    suggested_context_tag?: string | null;
+    context_note?: string | null;
+    budget_php?: string | null;
+    timeline?: string | null;
+    record_date?: string | null;
+  }
+): Promise<{ ok: boolean; item: DossierItem; archiveUrl: string; archivedLive: boolean }> {
+  return fetchJson('/api/editorial/drafts', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function publishEditorialDraft(
   token: string,
   draftId: string,
@@ -318,6 +346,7 @@ export async function editDossierItem(
     suggested_context_tag: string | null;
     context_note: string | null;
     record_date?: string | null;
+    save_draft?: boolean;
   }
 ): Promise<{ ok: boolean; item: DossierItem }> {
   return fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}`, {
@@ -353,9 +382,22 @@ export async function attachOfficialResponse(
   });
 }
 
-export async function deleteDossierItem(token: string, itemId: string): Promise<void> {
-  await fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}`, {
+export async function deleteDossierItem(
+  token: string,
+  itemId: string
+): Promise<{ ok: boolean; status: 'deleted' | 'pending_second_writer'; item?: DossierItem | null }> {
+  return fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}`, {
     method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function cancelDeleteRequest(
+  token: string,
+  itemId: string
+): Promise<{ ok: boolean; item: DossierItem }> {
+  return fetchJson(`/api/editorial/items/${encodeURIComponent(itemId)}/cancel-delete`, {
+    method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
   });
 }
@@ -372,7 +414,7 @@ export async function decideCommunitySubmission(
   submissionId: string,
   decision: 'approve' | 'reject',
   reviewer_note?: string
-): Promise<{ ok: boolean; submission: CommunitySubmission }> {
+): Promise<{ ok: boolean; submission: CommunitySubmission; stagedAsDraft?: boolean }> {
   return fetchJson(`/api/editorial/submissions/${encodeURIComponent(submissionId)}/decision`, {
     method: 'POST',
     headers: {

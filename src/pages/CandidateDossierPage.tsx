@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  ArrowDownRight,
   ArrowLeft,
   Archive,
   Check,
@@ -22,7 +23,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
 import { explainCivicTerm, getCandidateBySlug, resolveWaybackUrl } from '../lib/api';
-import { getCandidateElectionMeta } from '../lib/electionCycle';
+import { buildCandidateTermTimeline, getCandidateElectionMeta } from '../lib/electionCycle';
 import { Link } from '../lib/router';
 import type {
   ArchivedSource,
@@ -59,6 +60,19 @@ function StatusMarker({ badge }: { badge: DossierStatusBadge }) {
       {badge}
     </span>
   );
+}
+
+function getTimelineSectionLabel(sectionType: DossierSectionType): string {
+  switch (sectionType) {
+    case 'promise':
+      return 'Promise / Bill';
+    case 'project':
+      return 'Project / Enacted Law';
+    case 'audit_controversy':
+      return 'Audit & Legal';
+    case 'challenger_record':
+      return 'Platform / Executive Record';
+  }
 }
 
 function DossierRecordRow({
@@ -199,6 +213,12 @@ function DossierRecordRow({
             <p className="text-[var(--text-secondary)]">
               {loadingSummary ? 'Generating concise, plain-language summary...' : simplified}
             </p>
+            {!loadingSummary && (
+              <p className="border-t border-[var(--border-hairline)] pt-2 text-xs text-[var(--text-secondary)]">
+                Informational summary only—please read the linked Primary Source above and verify
+                official documents directly.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -308,6 +328,17 @@ function DossierRecordRow({
             </span>
           </span>
         )}
+        {(item.reviewer_pen_name || item.reviewed_by) && (
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+            <span aria-hidden="true">·</span>
+            <span>
+              Reviewed by:{' '}
+              <strong className="font-medium text-[var(--status-verified)]">
+                {item.reviewer_pen_name || item.reviewed_by}
+              </strong>
+            </span>
+          </span>
+        )}
       </div>
     </article>
   );
@@ -318,7 +349,10 @@ function ChallengerRecordRow({ record }: { record: ChallengerTierRecord }) {
   const isBaseline = record.verification_status === 'Public-Record Baseline';
 
   return (
-    <article className="py-5 space-y-2.5 first:pt-2 last:pb-2">
+    <article
+      id={`challenger-${record.id}`}
+      className="scroll-mt-24 py-5 space-y-2.5 first:pt-2 last:pb-2"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
         <span className="font-mono font-semibold text-[var(--text-secondary)]">
           {record.category}
@@ -662,6 +696,10 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
   const [projectStatusFilter, setProjectStatusFilter] = useState<
     'all' | 'Completed' | 'In Progress' | 'Stalled'
   >('all');
+  const [timelineTypeFilter, setTimelineTypeFilter] = useState<
+    'all' | 'promise' | 'project' | 'audit_controversy' | 'challenger_record' | 'registry'
+  >('all');
+  const [showEmptyTimelineTerms, setShowEmptyTimelineTerms] = useState(true);
 
   const loadDossier = useCallback(async () => {
     setLoading(true);
@@ -681,8 +719,15 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
   useEffect(() => {
     setPromiseStatusFilter('all');
     setProjectStatusFilter('all');
+    setTimelineTypeFilter('all');
+    setShowEmptyTimelineTerms(true);
     loadDossier();
   }, [loadDossier]);
+
+  const termTimelineGroups = useMemo(() => {
+    if (!data) return [];
+    return buildCandidateTermTimeline(data.candidate);
+  }, [data]);
 
   const openCorrectionFor = (section: DossierSectionType, title = '') => {
     setModalInitialSection(section);
@@ -864,6 +909,23 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
   const primaryVaultUrl =
     vaultEntries[0]?.originalUrl || 'https://www.comelec.gov.ph';
 
+  const visibleTimelineRows = termTimelineGroups
+    .map((group) => {
+      const visibleItems = group.items.filter((item) => {
+        if (timelineTypeFilter === 'all') return true;
+        if (timelineTypeFilter === 'registry') return false;
+        return item.section_type === timelineTypeFilter;
+      });
+      const visibleRegistries = group.challengerRecords.filter(() => {
+        return timelineTypeFilter === 'all' || timelineTypeFilter === 'registry';
+      });
+      return { group, visibleItems, visibleRegistries };
+    })
+    .filter(({ visibleItems, visibleRegistries }) => {
+      if (showEmptyTimelineTerms) return true;
+      return visibleItems.length > 0 || visibleRegistries.length > 0;
+    });
+
   return (
     <div className="space-y-10">
       {/* Top Action & Breadcrumb Row */}
@@ -963,9 +1025,17 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
 
         {electionMeta.recentPositions.length > 0 && (
           <div className="border-t border-[var(--border-hairline)] pt-5 space-y-3">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              Recent Government Positions Held
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Recent Government Positions Held
+              </h2>
+              <a
+                href="#section-timeline"
+                className="text-xs font-semibold text-[var(--accent-blue)] hover:underline whitespace-nowrap"
+              >
+                Jump to Position &amp; Term Timeline &darr;
+              </a>
+            </div>
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               {electionMeta.recentPositions.map((pos) => (
                 <div key={`${pos.role}-${pos.period}`} className="space-y-0.5">
@@ -1105,43 +1175,430 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           )}
         </div>
 
+        <p className="border-t border-[var(--border-hairline)] pt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <strong className="font-semibold text-[var(--text-primary)]">Note to Voters:</strong>{' '}
+          These summaries highlight verified records to help inform your vote, but they are not
+          exhaustive and can be imperfect as filings evolve. Always check the linked primary sources
+          and research candidates independently.
+        </p>
+
         <nav
           aria-label="Dossier sections"
           className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border-hairline)] pt-5 text-sm font-semibold"
         >
+          <a
+            href="#section-timeline"
+            className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+          >
+            00. Term Timeline ({termTimelineGroups.length})
+          </a>
           {!isChallenger ? (
             <>
-              <a href="#section-promises" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#section-promises"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 01. Promises ({promises.length})
               </a>
-              <a href="#section-projects" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#section-projects"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 02. Projects ({projects.length})
               </a>
-              <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#section-audits"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 03. Audits &amp; Legal ({audits.length})
               </a>
-              <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#section-vault"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 04. Source Vault ({vaultEntries.length})
               </a>
             </>
           ) : (
             <>
-              <a href="#tier-1-baseline" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#tier-1-baseline"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 01. Public Registries ({tier1Records.length})
               </a>
-              <a href="#tier-2-platform" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#tier-2-platform"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 02. Platform &amp; Affiliations (
                 {tier2Records.length + challengerItems.length})
               </a>
-              <a href="#section-audits" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#section-audits"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 03. Legal &amp; Audit Checks ({audits.length})
               </a>
-              <a href="#section-vault" className="text-[var(--accent-blue)] hover:underline">
+              <a
+                href="#section-vault"
+                className="text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0"
+              >
                 04. Source Vault ({vaultEntries.length})
               </a>
             </>
           )}
         </nav>
+      </section>
+
+      {/* 00. CAREER & TERM ACCOUNTABILITY TIMELINE */}
+      <section
+        id="section-timeline"
+        className="scroll-mt-24 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-5"
+      >
+        <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+              00. Position &amp; Term Accountability Timeline
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
+              Chronological record organized by positions held and terms completed, with promises,
+              enacted laws, public projects, and audits grouped underneath each term.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            <div
+              role="group"
+              aria-label="Filter timeline records by category"
+              className="flex flex-wrap items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-1"
+            >
+              {(isChallenger
+                ? ([
+                    { key: 'all', label: 'All Records' },
+                    { key: 'challenger_record', label: 'Platform & Executive' },
+                    { key: 'registry', label: 'Public Registries' },
+                    { key: 'audit_controversy', label: 'Audits & Legal' },
+                  ] as const)
+                : ([
+                    { key: 'all', label: 'All Records' },
+                    { key: 'promise', label: 'Promises & Bills' },
+                    { key: 'project', label: 'Projects & Laws' },
+                    { key: 'audit_controversy', label: 'Audits & Legal' },
+                  ] as const)
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={timelineTypeFilter === tab.key}
+                  onClick={() => setTimelineTypeFilter(tab.key)}
+                  className={`min-h-[36px] rounded px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    timelineTypeFilter === tab.key
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-blue)] shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {termTimelineGroups.some(
+              (g) => g.items.length === 0 && g.challengerRecords.length === 0
+            ) && (
+              <button
+                type="button"
+                onClick={() => setShowEmptyTimelineTerms((prev) => !prev)}
+                className="min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {showEmptyTimelineTerms ? 'Hide Empty Terms' : 'Show All Terms'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {visibleTimelineRows.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-4 text-xs text-[var(--text-secondary)]">
+            <span>No timeline terms have records matching the current filter.</span>
+            <button
+              type="button"
+              onClick={() => {
+                setTimelineTypeFilter('all');
+                setShowEmptyTimelineTerms(true);
+              }}
+              className="font-semibold text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Reset Timeline Filter
+            </button>
+          </div>
+        ) : (
+        <div className="divide-y divide-[var(--border-hairline)]">
+          {visibleTimelineRows
+            .map(({ group, visibleItems, visibleRegistries }) => {
+              const promiseCount = group.items.filter((i) => i.section_type === 'promise').length;
+              const projectCount = group.items.filter((i) => i.section_type === 'project').length;
+              const auditCount = group.items.filter(
+                (i) => i.section_type === 'audit_controversy'
+              ).length;
+              const otherCount =
+                group.items.filter((i) => i.section_type === 'challenger_record').length +
+                group.challengerRecords.length;
+
+              const countParts = [
+                promiseCount > 0
+                  ? `${promiseCount} ${promiseCount === 1 ? 'promise/bill' : 'promises/bills'}`
+                  : null,
+                projectCount > 0
+                  ? `${projectCount} ${projectCount === 1 ? 'project/law' : 'projects/laws'}`
+                  : null,
+                auditCount > 0
+                  ? `${auditCount} ${auditCount === 1 ? 'audit/legal' : 'audits/legal'}`
+                  : null,
+                otherCount > 0
+                  ? `${otherCount} ${otherCount === 1 ? 'registry/record' : 'registries/records'}`
+                  : null,
+              ].filter(Boolean);
+
+              return (
+                <div
+                  key={group.term.id}
+                  id={`term-${group.term.id}`}
+                  className="scroll-mt-24 grid grid-cols-1 gap-6 py-6 first:pt-2 last:pb-2 lg:grid-cols-[17.5rem_1fr]"
+                >
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-blue)]">
+                      {group.term.period}
+                    </p>
+                    <h3 className="font-display text-lg font-bold leading-snug text-[var(--text-primary)]">
+                      {group.term.role}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {group.term.institution}
+                      <span aria-hidden="true"> · </span>
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {group.term.termStatus}
+                      </span>
+                    </p>
+                    <p className="pt-1 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                      {countParts.length > 0
+                        ? countParts.join(' · ')
+                        : 'No digitized records filed yet'}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    {visibleItems.length === 0 && visibleRegistries.length === 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+                        <span>
+                          {group.items.length === 0 && group.challengerRecords.length === 0
+                            ? 'No itemized promises, projects, or audit findings have been indexed under this term yet.'
+                            : 'No records under this term match the selected category filter.'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openCorrectionFor(
+                              isChallenger ? 'challenger_record' : 'project',
+                              `${group.term.role} (${group.term.period})`
+                            )
+                          }
+                          className="font-semibold text-[var(--accent-blue)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          + Submit Cited Record
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[var(--border-hairline)]">
+                        {visibleItems.map((item) => {
+                          const editedDate = (item.updated_at ?? item.verified_at ?? '').slice(
+                            0,
+                            10
+                          );
+                          const editorName = item.editor_pen_name || item.verified_by;
+                          const primaryLive = isItemPrimaryLive(item);
+
+                          return (
+                            <article key={item.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+                                <StatusMarker badge={item.status_badge} />
+                                <span aria-hidden="true">·</span>
+                                <span className="font-medium text-[var(--text-primary)]">
+                                  {getTimelineSectionLabel(item.section_type)}
+                                </span>
+                                {item.record_date && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="font-mono tabular-nums">
+                                      Occurred: {item.record_date}
+                                    </span>
+                                  </>
+                                )}
+                                {editedDate && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="font-mono tabular-nums">
+                                      Edited: {editedDate}
+                                    </span>
+                                  </>
+                                )}
+                                {editorName && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>
+                                      Editor:{' '}
+                                      <strong className="font-medium text-[var(--text-primary)]">
+                                        {editorName}
+                                      </strong>
+                                    </span>
+                                  </>
+                                )}
+                                {(item.reviewer_pen_name || item.reviewed_by) && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>
+                                      Reviewed by:{' '}
+                                      <strong className="font-medium text-[var(--status-verified)]">
+                                        {item.reviewer_pen_name || item.reviewed_by}
+                                      </strong>
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+
+                              <h4 className="font-display text-base font-bold text-[var(--text-primary)]">
+                                {item.title}
+                              </h4>
+
+                              {(item.budget_php || item.timeline) && (
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
+                                  {item.budget_php && (
+                                    <span>
+                                      Allocated Budget:{' '}
+                                      <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                                        {item.budget_php}
+                                      </strong>
+                                    </span>
+                                  )}
+                                  {item.timeline && (
+                                    <span>
+                                      Timeline:{' '}
+                                      <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                                        {item.timeline}
+                                      </strong>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+
+                              <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+                                {item.factual_summary}
+                              </p>
+
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs">
+                                <a
+                                  href={
+                                    primaryLive
+                                      ? item.source_url
+                                      : resolveWaybackUrl(item.archive_url, item.source_url)
+                                  }
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 font-mono text-[var(--accent-blue)] hover:underline whitespace-nowrap"
+                                >
+                                  <span>{primaryLive ? 'Primary Source' : 'Archived Source'}</span>
+                                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                </a>
+                                <a
+                                  href={resolveWaybackUrl(item.archive_url, item.source_url)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 font-mono text-[var(--status-verified)] hover:underline whitespace-nowrap"
+                                >
+                                  <Archive className="h-3 w-3" aria-hidden="true" />
+                                  <span>Wayback</span>
+                                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                </a>
+                                <a
+                                  href={`#item-${item.id}`}
+                                  className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline whitespace-nowrap"
+                                >
+                                  <span>Full Record Details</span>
+                                  <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                                {item.official_response && (
+                                  <span className="font-semibold text-[var(--accent-blue)]">
+                                    · Official Response on File
+                                  </span>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+
+                        {visibleRegistries.map((rec) => (
+                          <article key={rec.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
+                              <span
+                                className={`font-semibold ${
+                                  rec.verification_status === 'Verified Affiliation'
+                                    ? 'text-[var(--status-verified)]'
+                                    : rec.verification_status === 'Public-Record Baseline'
+                                      ? 'text-[var(--accent-blue)]'
+                                      : 'text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {rec.verification_status}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">{rec.category}</span>
+                            </div>
+
+                            <h4 className="font-display text-base font-bold text-[var(--text-primary)]">
+                              {rec.label}
+                            </h4>
+
+                            <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+                              {rec.summary}
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs">
+                              <a
+                                href={rec.source_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[var(--accent-blue)] hover:underline whitespace-nowrap"
+                              >
+                                <span>Original Registry</span>
+                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                              </a>
+                              <a
+                                href={resolveWaybackUrl(rec.archive_url, rec.source_url)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[var(--status-verified)] hover:underline whitespace-nowrap"
+                              >
+                                <Archive className="h-3 w-3" aria-hidden="true" />
+                                <span>Wayback</span>
+                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                              </a>
+                              <a
+                                href={`#challenger-${rec.id}`}
+                                className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)] hover:text-[var(--accent-blue)] hover:underline whitespace-nowrap"
+                              >
+                                <span>Registry Section</span>
+                                <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </a>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+        )}
       </section>
 
       {!isChallenger ? (

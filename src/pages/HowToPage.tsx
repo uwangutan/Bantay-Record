@@ -113,8 +113,14 @@ const GUIDE_SECTIONS: GuideSection[] = [
     summary: 'How to compare contenders for the same elective office.',
   },
   {
-    id: 'faq',
+    id: 'peer-verification',
     number: '13',
+    title: 'Two-Writer Peer Verification & Attribution',
+    summary: 'How sensitive COA flags, legal cases, human drafts, and deletions require a second writer.',
+  },
+  {
+    id: 'faq',
+    number: '14',
     title: 'Frequently Asked Questions (FAQ)',
     summary: 'Answers to common questions about funding, neutral bias, and accuracy.',
   },
@@ -371,8 +377,9 @@ export function HowToPage() {
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)] max-w-2xl">
                 A restricted verification workspace for accredited non-partisan researchers, accessible discreetly
-                via the lock icon beside the theme toggle or in the footer. Public signup is disabled; all
-                updates require 2-factor authentication and editorial review before going live.
+                via the lock icon beside the theme toggle or in the footer. Public signup is disabled; writers
+                can author manual human drafts or run AI-assisted extraction, and all sensitive records or
+                published record deletions require review from a second writer before going live.
               </p>
             </div>
             <Link to="/admin/desk" className="inline-flex min-h-[36px] items-center gap-1 self-start rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:border-[var(--accent-blue)]">
@@ -559,10 +566,17 @@ export function HowToPage() {
               </p>
             </div>
 
-            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1 sm:col-span-2">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">Recent Government Positions Held</p>
               <p className="text-[var(--text-secondary)]">
-                Lists each candidate&rsquo;s recent elected or appointed public offices and years served, right above the summary strip on every dossier and comparison table.
+                Lists each candidate&rsquo;s recent elected or appointed public offices and years served, right above the summary strip and Position &amp; Term Timeline.
+              </p>
+            </div>
+
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
+              <p className="font-bold text-[var(--text-primary)]">Occurred vs. Edited Dates &amp; Writer Attribution</p>
+              <p className="text-[var(--text-secondary)]">
+                Each entry separates when the event happened (<strong>Occurred</strong>) from when it was last verified (<strong>Edited</strong>), and displays the author&rsquo;s Pen Name (<strong>Editor</strong>) plus <strong>Reviewed by</strong> whenever a second writer verified it.
               </p>
             </div>
           </div>
@@ -981,7 +995,7 @@ export function HowToPage() {
             </div>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               To prevent political smear campaigns, gossip, and trolls, our submission form <strong className="text-[var(--text-primary)]">strictly rejects</strong> any
-              submission without a valid public <code>https://</code> primary link. If you type a rant without an official link, the system will block the submission.
+              submission without a valid public <code>https://</code> primary link. Community submissions involving COA audit findings or legal controversies are staged as drafts so at least two writers verify them before publication.
             </p>
           </div>
 
@@ -1059,11 +1073,76 @@ export function HowToPage() {
       </section>
 
       {/* ------------------------------------------------------------- */}
-      {/* SECTION 13: FAQ */}
+      {/* SECTION 13: TWO-WRITER PEER VERIFICATION & ATTRIBUTION */}
+      {/* ------------------------------------------------------------- */}
+      <section id="peer-verification" className="scroll-mt-24 space-y-4">
+        <div className="flex items-baseline gap-2 border-b border-[var(--border-hairline)] pb-2">
+          <span className="font-mono text-sm font-bold text-[var(--accent-blue)]">13.</span>
+          <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+            Two-Writer Peer Verification &amp; Attribution
+          </h2>
+        </div>
+
+        <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+          <p>
+            To protect both voters and public figures against errors, premature allegations, or unilateral
+            edits, BantayRecord enforces a strict <strong className="text-[var(--text-primary)]">Two-Writer Verification Rule</strong> on
+            sensitive and defamation-risk actions.
+          </p>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-1">
+            <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
+              <div className="flex items-center gap-2 font-display text-xs font-bold text-[var(--text-primary)]">
+                <Users className="h-4 w-4 text-[var(--accent-blue)] shrink-0" aria-hidden="true" />
+                <span>1. No Self-Verification on Sensitive Records</span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                Active <strong>COA Audit Flags</strong>, <strong>Ombudsman or court investigations</strong>,
+                and audit controversies cannot be published or modified directly by the same writer who
+                drafted them. A second accredited writer must independently verify the primary link first.
+              </p>
+            </div>
+
+            <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
+              <div className="flex items-center gap-2 font-display text-xs font-bold text-[var(--text-primary)]">
+                <ShieldCheck className="h-4 w-4 text-[var(--accent-red)] shrink-0" aria-hidden="true" />
+                <span>2. Two-Writer Lock on Published Deletions</span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                No single writer can silently erase an existing published record. Clicking{' '}
+                <strong>Request Delete</strong> keeps the entry live until a different accredited writer
+                independently confirms the deletion, with both actions logged permanently.
+              </p>
+            </div>
+
+            <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
+              <div className="flex items-center gap-2 font-display text-xs font-bold text-[var(--text-primary)]">
+                <FileCheck2 className="h-4 w-4 text-[var(--status-verified)] shrink-0" aria-hidden="true" />
+                <span>3. Transparent &ldquo;Reviewed by&rdquo; Attribution</span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                Whenever another writer verifies a human-written or AI-extracted draft, both the original
+                author (<strong>Editor</strong>) and the verifying peer (<strong>Reviewed by</strong>) appear
+                publicly on the dossier entry using their chosen Pen Name or standardized desk name.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <strong className="text-[var(--text-primary)]">Human-Written &amp; AI-Assisted Drafts:</strong>{' '}
+            Accredited editors can author drafts manually from primary public records or use AI-assisted
+            extraction. Both paths enforce primary <code>https://</code> links, Wayback snapshots, and
+            unpublished draft staging prior to verification.
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------- */}
+      {/* SECTION 14: FAQ */}
       {/* ------------------------------------------------------------- */}
       <section id="faq" className="scroll-mt-24 space-y-4">
         <div className="flex items-baseline gap-2 border-b border-[var(--border-hairline)] pb-2">
-          <span className="font-mono text-sm font-bold text-[var(--accent-blue)]">13.</span>
+          <span className="font-mono text-sm font-bold text-[var(--accent-blue)]">14.</span>
           <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
             Frequently Asked Questions (FAQ)
           </h2>
@@ -1078,6 +1157,10 @@ export function HowToPage() {
             {
               q: 'Can a candidate or politician pay to hide bad records or boost their profile?',
               a: 'Never. Our Charter strictly bans all political advertising, sponsored candidate placements, and paid profile edits. Candidates appear strictly in official COMELEC ballot order.',
+            },
+            {
+              q: 'Why do some entries list both "Editor" and "Reviewed by"?',
+              a: 'BantayRecord disallows self-verification on sensitive or defamation-risk records (active COA Audit Flags, Ombudsman/court cases) and on deleting published records. When a second accredited writer verifies another writer’s work, both the original Editor and the peer Reviewer appear on the entry.',
             },
             {
               q: 'Why are there no candidate photos or flashy graphic posters?',

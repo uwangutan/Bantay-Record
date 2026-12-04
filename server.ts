@@ -13,7 +13,9 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import {
   attachOfficialResponseRepo,
+  cancelDeleteRequestRepo,
   createCommunitySubmissionRepo,
+  createManualDraftRepo,
   decideCommunitySubmissionRepo,
   deleteDossierItemRepo,
   findAndSyncInvitedEditorByToken,
@@ -25,6 +27,7 @@ import {
   getEditorialQueueRepo,
   inviteEditorRepo,
   listEditorsRepo,
+  PeerVerificationError,
   publishOrEditDossierItemRepo,
   saveExtractedDraftsRepo,
   searchLocationsRepo,
@@ -1546,6 +1549,114 @@ ${sourceText}
     }
   });
 
+  // Protected: Create Human-Authored Draft directly (no AI required; enforces https:// primary source + Wayback snapshot)
+  app.post('/api/editorial/drafts', requireEditorAuth, async (req: EditorRequest, res) => {
+    try {
+      const body = req.body ?? {};
+      const candidateId = String(body.candidate_id ?? '').trim();
+      const allCandidates = await getAllPublishedCandidatesRepo();
+      const candidate = allCandidates.find((c) => c.id === candidateId);
+      if (!candidate) {
+        res.status(404).json({ error: 'Target candidate not found.' });
+        return;
+      }
+
+      const sectionType = VALID_SECTIONS.includes(body.section_type)
+        ? (body.section_type as DossierSectionType)
+        : null;
+      if (!sectionType) {
+        res.status(400).json({ error: 'A valid dossier section is required.' });
+        return;
+      }
+
+      const title = sanitizePlainText(String(body.title ?? ''), 180);
+      const factualSummary = sanitizePlainText(String(body.factual_summary ?? ''), 600);
+      if (!title || factualSummary.length < 10) {
+        res.status(400).json({
+          error: 'A neutral headline and summary (at least 10 characters) are required.',
+        });
+        return;
+      }
+
+      const rawUrl = String(body.source_url ?? '').trim();
+      const validUrl = validatePublicHttpsUrl(rawUrl);
+      if (!validUrl) {
+        res.status(400).json({
+          error: 'Mandatory Source Gate: A valid public https:// primary source URL is required.',
+        });
+        return;
+      }
+      await assertPublicDnsResolution(validUrl.hostname);
+
+      const badge = VALID_BADGES.includes(body.status_badge)
+        ? (body.status_badge as DossierStatusBadge)
+        : 'In Progress';
+      const docType = VALID_DOCUMENT_TYPES.includes(body.document_type)
+        ? (body.document_type as DocumentType)
+        : inferDocumentTypeFromHost(validUrl.hostname, validUrl.pathname);
+
+      const rawRecordDate = body.record_date
+        ? sanitizePlainText(String(body.record_date), 16)
+        : '';
+      if (rawRecordDate && !/^\d{4}-\d{2}-\d{2}$/.test(rawRecordDate)) {
+        res.status(400).json({
+          error: 'Date Occurred must use YYYY-MM-DD format (e.g., 2025-05-12).',
+        });
+        return;
+      }
+
+      const waybackRes = await archiveUrlWithWayback(validUrl);
+      const sourceId = `src-manual-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const customSourceTitle = body.source_title
+        ? sanitizePlainText(String(body.source_title), 180)
+        : '';
+      const sourceTitle = customSourceTitle || `Editor-Verified Source (${validUrl.hostname})`;
+
+      const item = await createManualDraftRepo(
+        req.editor!,
+        candidate.id,
+        {
+          id: sourceId,
+          title: sourceTitle,
+          publisher: validUrl.hostname,
+          document_type: docType,
+          published_date: new Date().toISOString().slice(0, 10),
+          original_url: validUrl.toString(),
+          archive_url: waybackRes.archiveUrl,
+          snapshot_timestamp: new Date().toISOString(),
+          is_primary_live: true,
+        },
+        {
+          section_type: sectionType,
+          title,
+          factual_summary: factualSummary,
+          status_badge: badge,
+          suggested_context_tag: body.suggested_context_tag
+            ? sanitizePlainText(String(body.suggested_context_tag), 80)
+            : null,
+          context_note: body.context_note
+            ? sanitizePlainText(String(body.context_note), 400)
+            : null,
+          budget_php: body.budget_php ? sanitizePlainText(String(body.budget_php), 60) : null,
+          timeline: body.timeline ? sanitizePlainText(String(body.timeline), 100) : null,
+          record_date: rawRecordDate || null,
+        }
+      );
+
+      res.json({
+        ok: true,
+        item,
+        archiveUrl: waybackRes.archiveUrl,
+        archivedLive: waybackRes.archivedLive,
+      });
+    } catch (err: unknown) {
+      const status = err instanceof HttpAppError ? err.statusCode : 500;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to save human draft.',
+      });
+    }
+  });
+
   // Protected: Publish Draft (Logs verified_by_editor_id + timestamp)
   app.post('/api/editorial/drafts/:id/publish', requireEditorAuth, async (req: EditorRequest, res) => {
     try {
@@ -1588,11 +1699,12 @@ ${sourceText}
       }
       res.json({ ok: true, item: updated });
     } catch (err: unknown) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Publish failed.' });
+      const status = err instanceof PeerVerificationError ? err.statusCode : 500;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Publish failed.' });
     }
   });
 
-  // Protected: Edit Published or Draft Item (Logs verified_by_editor_id + timestamp)
+  // Protected: Edit Published or Draft Item (Supports save_draft mode without publishing; enforces 2-writer rule on sensitive live edits)
   app.patch('/api/editorial/items/:id', requireEditorAuth, async (req: EditorRequest, res) => {
     try {
       const body = req.body ?? {};
@@ -1610,6 +1722,8 @@ ${sourceText}
               ? null
               : undefined;
 
+      const mode = body.save_draft === true ? 'save_draft' : 'edit';
+
       const updated = await publishOrEditDossierItemRepo(
         req.editor!,
         req.params.id,
@@ -1625,7 +1739,7 @@ ${sourceText}
             : null,
           ...(cleanRecordDate !== undefined ? { record_date: cleanRecordDate } : {}),
         },
-        'edit'
+        mode
       );
 
       if (!updated) {
@@ -1634,7 +1748,8 @@ ${sourceText}
       }
       res.json({ ok: true, item: updated });
     } catch (err: unknown) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Edit failed.' });
+      const status = err instanceof PeerVerificationError ? err.statusCode : 500;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Edit failed.' });
     }
   });
 
@@ -1714,35 +1829,57 @@ ${sourceText}
     }
   );
 
-  // Protected: Delete / Archive Item (Logs verified_by_editor_id + deleted_by_editor_id + timestamp)
+  // Protected: Delete / Request Deletion of Published Item (Requires second-writer confirmation for published items)
   app.delete('/api/editorial/items/:id', requireEditorAuth, async (req: EditorRequest, res) => {
     try {
-      const ok = await deleteDossierItemRepo(req.editor!, req.params.id);
-      if (!ok) {
+      const result = await deleteDossierItemRepo(req.editor!, req.params.id);
+      if (!result.found) {
         res.status(404).json({ error: 'Dossier item not found.' });
         return;
       }
-      res.json({ ok: true });
+      res.json({ ok: true, status: result.status, item: result.item ?? null });
     } catch (err: unknown) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Delete failed.' });
+      const status = err instanceof PeerVerificationError ? err.statusCode : 500;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Delete failed.' });
     }
   });
+
+  // Protected: Cancel a pending deletion request on a published item
+  app.post(
+    '/api/editorial/items/:id/cancel-delete',
+    requireEditorAuth,
+    async (req: EditorRequest, res) => {
+      try {
+        const item = await cancelDeleteRequestRepo(req.editor!, req.params.id);
+        if (!item) {
+          res.status(404).json({ error: 'Dossier item not found.' });
+          return;
+        }
+        res.json({ ok: true, item });
+      } catch (err: unknown) {
+        res.status(500).json({
+          error: err instanceof Error ? err.message : 'Failed to cancel deletion request.',
+        });
+      }
+    }
+  );
 
   // Keep reject alias for draft rejection (logs delete/archive with verified_by_editor_id)
   app.post('/api/editorial/drafts/:id/reject', requireEditorAuth, async (req: EditorRequest, res) => {
     try {
-      const ok = await deleteDossierItemRepo(req.editor!, req.params.id);
-      if (!ok) {
+      const result = await deleteDossierItemRepo(req.editor!, req.params.id);
+      if (!result.found) {
         res.status(404).json({ error: 'Draft item not found.' });
         return;
       }
-      res.json({ ok: true });
+      res.json({ ok: true, status: result.status });
     } catch (err: unknown) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Reject failed.' });
+      const status = err instanceof PeerVerificationError ? err.statusCode : 500;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Reject failed.' });
     }
   });
 
-  // Protected: Approve or Reject Community Submission (Logs reviewed_by_editor_id / verified_by_editor_id)
+  // Protected: Approve or Reject Community Submission (Audit/controversy approvals stage as draft for 2nd-writer verification)
   app.post(
     '/api/editorial/submissions/:id/decision',
     requireEditorAuth,
@@ -1774,7 +1911,7 @@ ${sourceText}
           archiveUrl = archived.archiveUrl;
         }
 
-        const updated = await decideCommunitySubmissionRepo(
+        const result = await decideCommunitySubmissionRepo(
           req.editor!,
           req.params.id,
           decision,
@@ -1782,11 +1919,15 @@ ${sourceText}
           reviewerNote
         );
 
-        if (!updated) {
+        if (!result) {
           res.status(404).json({ error: 'Community submission not found.' });
           return;
         }
-        res.json({ ok: true, submission: updated });
+        res.json({
+          ok: true,
+          submission: result.submission,
+          stagedAsDraft: Boolean(result.stagedAsDraft),
+        });
       } catch (err: unknown) {
         res.status(500).json({ error: err instanceof Error ? err.message : 'Decision failed.' });
       }

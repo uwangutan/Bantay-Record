@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Code2,
   ExternalLink,
+  FilePlus2,
   Globe,
   History,
   Lock,
@@ -21,8 +22,11 @@ import {
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DeskPagination } from '../components/DeskPagination';
 import {
   attachOfficialResponse,
+  cancelDeleteRequest,
+  createManualDraft,
   decideCommunitySubmission,
   deleteDossierItem,
   discoverCandidateRecords,
@@ -41,6 +45,7 @@ import {
   updateEditorProfileName,
   updateEditorRole,
 } from '../lib/api';
+import { isSensitiveDossierRecord } from '../lib/editorialRules';
 import { auth, googleAuthProvider } from '../lib/firebase';
 import { formatStandardizedEditorName } from '../lib/nameFormat';
 import { toPlainLanguageError } from '../lib/plainErrors';
@@ -52,6 +57,7 @@ import type {
   ContextTagDefinition,
   DocumentType,
   DossierItem,
+  DossierSectionType,
   DossierStatusBadge,
   EditorialAuditLogEntry,
   EditorProfile,
@@ -69,6 +75,13 @@ const STATUS_BADGES: DossierStatusBadge[] = [
   'Under Investigation',
   'Cleared',
   'Candidate-Submitted',
+];
+
+const SECTION_TYPE_OPTIONS: { value: DossierSectionType; label: string }[] = [
+  { value: 'project', label: 'Project / Infrastructure & Program' },
+  { value: 'promise', label: 'Campaign Promise / Legislation & Commitment' },
+  { value: 'audit_controversy', label: 'Audit Finding / Court & Ombudsman Case' },
+  { value: 'challenger_record', label: 'Challenger / Verified Background Record' },
 ];
 
 const SAMPLE_AUDIT_EXCERPT = `COA Annual Audit Report (CY 2025) — Province of Cebu:
@@ -113,6 +126,53 @@ function DismissibleNotice({
       </button>
     </div>
   );
+}
+
+type DeskSectionKey =
+  | 'profile'
+  | 'rbac'
+  | 'manualDraft'
+  | 'extractor'
+  | 'drafts'
+  | 'community'
+  | 'published'
+  | 'audit';
+
+function SectionCollapseButton({
+  collapsed,
+  controlsId,
+  label,
+  onToggle,
+}: {
+  collapsed: boolean;
+  controlsId: string;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={!collapsed}
+      aria-controls={controlsId}
+      aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${label}`}
+      onClick={onToggle}
+      className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+    >
+      <span>{collapsed ? 'Expand' : 'Collapse'}</span>
+      {collapsed ? (
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+      ) : (
+        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
+function paginateSlice<T>(items: T[], page: number, pageSize: number): T[] {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize;
+  return items.slice(start, start + pageSize);
 }
 
 function formatDateLabel(raw?: string | null): string | null {
@@ -183,6 +243,22 @@ export function EditorialDeskPage() {
   const [discoveredSources, setDiscoveredSources] = useState<DiscoveredRecordSource[]>([]);
   const [batchScraping, setBatchScraping] = useState(false);
 
+  // Human-authored Manual Draft Workbench state
+  const [manualCandidateId, setManualCandidateId] = useState('');
+  const [manualSectionType, setManualSectionType] = useState<DossierSectionType>('project');
+  const [manualDocType, setManualDocType] = useState<DocumentType>('LGU Transparency Portal');
+  const [manualStatusBadge, setManualStatusBadge] = useState<DossierStatusBadge>('In Progress');
+  const [manualSourceUrl, setManualSourceUrl] = useState('');
+  const [manualTitle, setManualTitle] = useState('');
+  const [manualSummary, setManualSummary] = useState('');
+  const [manualRecordDate, setManualRecordDate] = useState('');
+  const [manualBudgetPhp, setManualBudgetPhp] = useState('');
+  const [manualTimeline, setManualTimeline] = useState('');
+  const [manualContextTag, setManualContextTag] = useState('');
+  const [manualContextNote, setManualContextNote] = useState('');
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
+
   const [itemEdits, setItemEdits] = useState<
     Record<
       string,
@@ -222,6 +298,32 @@ export function EditorialDeskPage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
+  // Collapsible section visibility state (preserves filters & pagination state across collapse/expand)
+  const [collapsedSections, setCollapsedSections] = useState<Record<DeskSectionKey, boolean>>({
+    profile: false,
+    rbac: false,
+    manualDraft: false,
+    extractor: false,
+    drafts: false,
+    community: false,
+    published: false,
+    audit: false,
+  });
+
+  // Pagination state for indefinite-length Editorial Desk sections
+  const [activeEditorsPage, setActiveEditorsPage] = useState(1);
+  const [activeEditorsPageSize, setActiveEditorsPageSize] = useState(10);
+  const [revokedEditorsPage, setRevokedEditorsPage] = useState(1);
+  const [revokedEditorsPageSize, setRevokedEditorsPageSize] = useState(10);
+  const [draftsPage, setDraftsPage] = useState(1);
+  const [draftsPageSize, setDraftsPageSize] = useState(5);
+  const [communityPage, setCommunityPage] = useState(1);
+  const [communityPageSize, setCommunityPageSize] = useState(5);
+  const [publishedPage, setPublishedPage] = useState(1);
+  const [publishedPageSize, setPublishedPageSize] = useState(10);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditPageSize, setAuditPageSize] = useState(15);
+
   const previewOwnDisplayName = useMemo(
     () =>
       formatStandardizedEditorName({
@@ -258,6 +360,7 @@ export function EditorialDeskPage() {
     setCandidates(cands);
     setContextTags(charter.contextTags);
     setExtractCandidateId((prev) => prev || cands[0]?.id || '');
+    setManualCandidateId((prev) => prev || cands[0]?.id || '');
 
     if (currentEditor.role === 'super_admin') {
       const roster = await listInvitedEditors(token);
@@ -479,6 +582,56 @@ export function EditorialDeskPage() {
     }
   };
 
+  const handleCreateManualDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!idToken || !editorProfile) return;
+    setManualError(null);
+    setActionErr(null);
+    setActionMsg(null);
+    setManualSaving(true);
+    try {
+      const res = await createManualDraft(idToken, {
+        candidate_id: manualCandidateId,
+        section_type: manualSectionType,
+        document_type: manualDocType,
+        source_url: manualSourceUrl.trim(),
+        title: manualTitle.trim(),
+        factual_summary: manualSummary.trim(),
+        status_badge: manualStatusBadge,
+        record_date: manualRecordDate.trim() || null,
+        budget_php: manualBudgetPhp.trim() || null,
+        timeline: manualTimeline.trim() || null,
+        suggested_context_tag: manualContextTag.trim() || null,
+        context_note: manualContextNote.trim() || null,
+      });
+      setManualSourceUrl('');
+      setManualTitle('');
+      setManualSummary('');
+      setManualRecordDate('');
+      setManualBudgetPhp('');
+      setManualTimeline('');
+      setManualContextTag('');
+      setManualContextNote('');
+      setDraftsPage(1);
+      setCollapsedSections((prev) => ({ ...prev, drafts: false }));
+      setActionMsg(
+        `Saved human-authored draft "${res.item.title}" to the Review Queue under ${
+          editorProfile.pen_name || editorProfile.display_name
+        }.`
+      );
+      await loadDeskData(idToken, editorProfile);
+    } catch (err: unknown) {
+      setManualError(
+        toPlainLanguageError(
+          err,
+          'Could not save this human draft. Please check the primary source URL and required fields.'
+        )
+      );
+    } finally {
+      setManualSaving(false);
+    }
+  };
+
   const handleDiscoverRecords = async () => {
     if (!idToken || !extractCandidateId) return;
     setDiscoverError(null);
@@ -571,6 +724,31 @@ export function EditorialDeskPage() {
     setBatchScraping(false);
   };
 
+  const handleSaveDraftEdits = async (draftId: string) => {
+    if (!idToken || !editorProfile) return;
+    setActionErr(null);
+    setActionMsg(null);
+    const edit = itemEdits[draftId];
+    if (!edit) return;
+    try {
+      await editDossierItem(idToken, draftId, {
+        title: edit.title,
+        factual_summary: edit.factual_summary,
+        status_badge: edit.status_badge,
+        suggested_context_tag: edit.suggested_context_tag.trim() || null,
+        context_note: edit.context_note.trim() || null,
+        record_date: edit.record_date.trim() || null,
+        save_draft: true,
+      });
+      setActionMsg(
+        `Saved draft edits under ${editorProfile.pen_name || editorProfile.display_name}.`
+      );
+      await loadDeskData(idToken, editorProfile);
+    } catch (err: unknown) {
+      setActionErr(toPlainLanguageError(err, 'Could not save draft edits. Please try again.'));
+    }
+  };
+
   const handlePublishDraft = async (draftId: string) => {
     if (!idToken || !editorProfile) return;
     setActionErr(null);
@@ -578,7 +756,7 @@ export function EditorialDeskPage() {
     const edit = itemEdits[draftId];
     if (!edit) return;
     try {
-      await publishEditorialDraft(idToken, draftId, {
+      const res = await publishEditorialDraft(idToken, draftId, {
         title: edit.title,
         factual_summary: edit.factual_summary,
         status_badge: edit.status_badge,
@@ -587,11 +765,15 @@ export function EditorialDeskPage() {
         record_date: edit.record_date.trim() || null,
       });
       setActionMsg(
-        `Published record under ${editorProfile.pen_name || editorProfile.display_name}.`
+        res.item.reviewed_by
+          ? `Verified and published record (Reviewed by ${res.item.reviewed_by}).`
+          : `Published record under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(toPlainLanguageError(err, 'Could not publish this draft. Please check your entries and try again.'));
+      setActionErr(
+        toPlainLanguageError(err, 'Could not publish this draft. Please check your entries and try again.')
+      );
     }
   };
 
@@ -602,7 +784,7 @@ export function EditorialDeskPage() {
     const edit = itemEdits[itemId];
     if (!edit) return;
     try {
-      await editDossierItem(idToken, itemId, {
+      const res = await editDossierItem(idToken, itemId, {
         title: edit.title,
         factual_summary: edit.factual_summary,
         status_badge: edit.status_badge,
@@ -612,7 +794,9 @@ export function EditorialDeskPage() {
       });
       setEditingPublishedId(null);
       setActionMsg(
-        `Saved edits under ${editorProfile.pen_name || editorProfile.display_name}.`
+        res.item.reviewed_by
+          ? `Saved edits (Reviewed by ${res.item.reviewed_by}).`
+          : `Saved edits under ${editorProfile.pen_name || editorProfile.display_name}.`
       );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
@@ -627,17 +811,43 @@ export function EditorialDeskPage() {
     try {
       if (isDraft) {
         await rejectEditorialDraft(idToken, itemId);
+        setActionMsg(
+          `Removed draft under ${editorProfile.pen_name || editorProfile.display_name}.`
+        );
       } else {
-        await deleteDossierItem(idToken, itemId);
+        const res = await deleteDossierItem(idToken, itemId);
+        if (res.status === 'pending_second_writer') {
+          setActionMsg(
+            `Deletion requested under ${
+              editorProfile.pen_name || editorProfile.display_name
+            }. A different accredited writer must confirm deletion before this published record is archived.`
+          );
+        } else {
+          setActionMsg(
+            `Confirmed deletion and archived record (Reviewed by ${
+              editorProfile.pen_name || editorProfile.display_name
+            }).`
+          );
+        }
       }
-      setActionMsg(
-        isDraft
-          ? `Removed draft under ${editorProfile.pen_name || editorProfile.display_name}.`
-          : `Archived record under ${editorProfile.pen_name || editorProfile.display_name}.`
-      );
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
-      setActionErr(toPlainLanguageError(err, 'Could not remove that record. Please try again.'));
+      setActionErr(toPlainLanguageError(err, 'Could not process deletion for that record. Please try again.'));
+    }
+  };
+
+  const handleCancelDeleteRequest = async (itemId: string) => {
+    if (!idToken || !editorProfile) return;
+    setActionErr(null);
+    setActionMsg(null);
+    try {
+      await cancelDeleteRequest(idToken, itemId);
+      setActionMsg('Canceled pending deletion request. The record remains published.');
+      await loadDeskData(idToken, editorProfile);
+    } catch (err: unknown) {
+      setActionErr(
+        toPlainLanguageError(err, 'Could not cancel the deletion request. Please try again.')
+      );
     }
   };
 
@@ -650,12 +860,21 @@ export function EditorialDeskPage() {
     setActionMsg(null);
     try {
       const note = submissionNotes[submissionId]?.trim() || undefined;
-      await decideCommunitySubmission(idToken, submissionId, decision, note);
-      setActionMsg(
-        decision === 'approve'
-          ? `Community submission verified and merged under ${editorProfile.pen_name || editorProfile.display_name}.`
-          : `Community submission rejected and logged under ${editorProfile.pen_name || editorProfile.display_name}.`
-      );
+      const res = await decideCommunitySubmission(idToken, submissionId, decision, note);
+      if (decision === 'reject') {
+        setActionMsg(
+          `Community submission rejected and logged under ${editorProfile.pen_name || editorProfile.display_name}.`
+        );
+      } else if (res.stagedAsDraft) {
+        setCollapsedSections((prev) => ({ ...prev, drafts: false }));
+        setActionMsg(
+          'Community audit/legal submission staged in the Draft Queue. Because it carries defamation risk, a second writer must review and publish it.'
+        );
+      } else {
+        setActionMsg(
+          `Community submission verified and merged under ${editorProfile.pen_name || editorProfile.display_name}.`
+        );
+      }
       await loadDeskData(idToken, editorProfile);
     } catch (err: unknown) {
       setActionErr(toPlainLanguageError(err, 'Could not process that submission. Please try again.'));
@@ -760,6 +979,31 @@ export function EditorialDeskPage() {
       ? publishedItems
       : publishedItems.filter((i) => i.candidate_id === publishedCandidateFilter);
 
+  const paginatedActiveEditors = useMemo(
+    () => paginateSlice(activeEditors, activeEditorsPage, activeEditorsPageSize),
+    [activeEditors, activeEditorsPage, activeEditorsPageSize]
+  );
+  const paginatedRevokedEditors = useMemo(
+    () => paginateSlice(revokedEditors, revokedEditorsPage, revokedEditorsPageSize),
+    [revokedEditors, revokedEditorsPage, revokedEditorsPageSize]
+  );
+  const paginatedDrafts = useMemo(
+    () => paginateSlice(drafts, draftsPage, draftsPageSize),
+    [drafts, draftsPage, draftsPageSize]
+  );
+  const paginatedSubmissions = useMemo(
+    () => paginateSlice(displayedSubmissions, communityPage, communityPageSize),
+    [displayedSubmissions, communityPage, communityPageSize]
+  );
+  const paginatedPublishedItems = useMemo(
+    () => paginateSlice(filteredPublishedItems, publishedPage, publishedPageSize),
+    [filteredPublishedItems, publishedPage, publishedPageSize]
+  );
+  const paginatedAuditLogs = useMemo(
+    () => paginateSlice(displayedAuditLogs, auditPage, auditPageSize),
+    [displayedAuditLogs, auditPage, auditPageSize]
+  );
+
   const ownFullName = editorProfile
     ? [
         editorProfile.first_name,
@@ -770,8 +1014,30 @@ export function EditorialDeskPage() {
         .join(' ')
     : '';
 
-  const scrollToDeskSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const toggleSection = (key: DeskSectionKey) => {
+    setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const setAllSectionsCollapsed = (collapsed: boolean) => {
+    setCollapsedSections({
+      profile: collapsed,
+      rbac: collapsed,
+      manualDraft: collapsed,
+      extractor: collapsed,
+      drafts: collapsed,
+      community: collapsed,
+      published: collapsed,
+      audit: collapsed,
+    });
+  };
+
+  const scrollToDeskSection = (id: string, key?: DeskSectionKey) => {
+    if (key) {
+      setCollapsedSections((prev) => (prev[key] ? { ...prev, [key]: false } : prev));
+    }
+    setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 20);
   };
 
   return (
@@ -935,7 +1201,7 @@ export function EditorialDeskPage() {
             <dl className="grid grid-cols-2 divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
               <div className="p-4">
                 <dt className="text-xs font-medium text-[var(--text-secondary)]">
-                  AI Drafts Pending
+                  Drafts Pending Review
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--accent-blue)]">
                   {drafts.length}
@@ -967,48 +1233,97 @@ export function EditorialDeskPage() {
               </div>
             </dl>
 
-            <nav aria-label="Editorial Desk sections" className="flex flex-wrap gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => scrollToDeskSection('desk-extractor')}
-                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
-              >
-                AI Extractor
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToDeskSection('desk-drafts')}
-                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
-              >
-                AI Draft Queue ({drafts.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToDeskSection('desk-community')}
-                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
-              >
-                Community URLs ({pendingSubmissions.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToDeskSection('desk-published')}
-                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
-              >
-                Published &amp; Official Responses
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToDeskSection('desk-audit-log')}
-                className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap cursor-pointer"
-              >
-                Audit Log
-              </button>
-            </nav>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <nav aria-label="Editorial Desk sections" className="flex flex-wrap gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-profile', 'profile')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Editor Profile
+                </button>
+                {editorProfile.role === 'super_admin' && (
+                  <button
+                    type="button"
+                    onClick={() => scrollToDeskSection('desk-rbac', 'rbac')}
+                    className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Super Admin RBAC ({activeEditors.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-manual-draft', 'manualDraft')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Write Human Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-extractor', 'extractor')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  AI Extractor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-drafts', 'drafts')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Draft Queue ({drafts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-community', 'community')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Community URLs ({pendingSubmissions.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-published', 'published')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Published &amp; Official Responses ({publishedItems.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToDeskSection('desk-audit-log', 'audit')}
+                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Audit Log ({auditLogs.length})
+                </button>
+              </nav>
+
+              <div className="flex items-center gap-1.5 shrink-0 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setAllSectionsCollapsed(false)}
+                  className="min-h-[34px] rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Expand All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAllSectionsCollapsed(true)}
+                  className="min-h-[34px] rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:border-[var(--accent-blue)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Collapse All
+                </button>
+              </div>
+            </div>
           </section>
 
           {/* Standardized Editor Name / Pen Name Attribution Form */}
-          <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
-            <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <section
+            id="desk-profile"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4"
+          >
+            <div
+              className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                collapsedSections.profile ? '' : 'border-b border-[var(--border-hairline)] pb-3'
+              }`}
+            >
               <div>
                 <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
                   Editor Profile &amp; Public Attribution
@@ -1018,82 +1333,100 @@ export function EditorialDeskPage() {
                   Name to display publicly on candidate dossiers instead of your full name.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[var(--accent-blue)]">
-                Public Attribution: {previewOwnDisplayName}
-              </span>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <span className="font-mono text-xs text-[var(--accent-blue)]">
+                  Public Attribution: {previewOwnDisplayName}
+                </span>
+                <SectionCollapseButton
+                  collapsed={collapsedSections.profile}
+                  controlsId="desk-profile-body"
+                  label="Editor Profile section"
+                  onToggle={() => toggleSection('profile')}
+                />
+              </div>
             </div>
 
-            <form
-              onSubmit={handleSaveOwnName}
-              className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
-            >
-              <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  First Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="e.g., Andrea"
-                  className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  M.I. (Opt.)
-                </label>
-                <input
-                  type="text"
-                  maxLength={2}
-                  value={middleInitial}
-                  onChange={(e) => setMiddleInitial(e.target.value)}
-                  placeholder="M"
-                  className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  Last Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="e.g., Navarro"
-                  className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-[var(--text-primary)]">
-                  Pen Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={penName}
-                  onChange={(e) => setPenName(e.target.value)}
-                  placeholder="Shown publicly instead"
-                  className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  disabled={profileSaving}
-                  className="min-h-[38px] w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:border-[var(--accent-blue)] cursor-pointer"
-                >
-                  {profileSaving ? 'Saving...' : 'Save Attribution'}
-                </button>
-              </div>
-            </form>
+            {!collapsedSections.profile && (
+              <form
+                id="desk-profile-body"
+                onSubmit={handleSaveOwnName}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
+              >
+                <div className="sm:col-span-3">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    First Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="e.g., Andrea"
+                    className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    M.I. (Opt.)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={middleInitial}
+                    onChange={(e) => setMiddleInitial(e.target.value)}
+                    placeholder="M"
+                    className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    Last Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="e.g., Navarro"
+                    className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[var(--text-primary)]">
+                    Pen Name (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={penName}
+                    onChange={(e) => setPenName(e.target.value)}
+                    placeholder="Shown publicly instead"
+                    className="mt-1 w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={profileSaving}
+                    className="min-h-[38px] w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blue)] hover:border-[var(--accent-blue)] cursor-pointer"
+                  >
+                    {profileSaving ? 'Saving...' : 'Save Attribution'}
+                  </button>
+                </div>
+              </form>
+            )}
           </section>
 
           {/* Super Admin Invite-Only Provisioning Panel */}
           {editorProfile.role === 'super_admin' && (
-            <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
-              <div className="flex flex-col gap-1 border-b border-[var(--border-hairline)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <section
+              id="desk-rbac"
+              className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4"
+            >
+              <div
+                className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                  collapsedSections.rbac ? '' : 'border-b border-[var(--border-hairline)] pb-3'
+                }`}
+              >
                 <div>
                   <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
                     Super Admin — Invite-Only Editor Provisioning (RBAC)
@@ -1103,10 +1436,24 @@ export function EditorialDeskPage() {
                     editor prefers not to show their real name publicly.
                   </p>
                 </div>
-                <span className="font-mono text-xs text-[var(--text-secondary)]">
-                  Public Attribution Preview: {previewInviteDisplayName}
-                </span>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <span className="font-mono text-xs text-[var(--text-secondary)]">
+                    {activeEditors.length} Active · {revokedEditors.length} Revoked
+                  </span>
+                  <SectionCollapseButton
+                    collapsed={collapsedSections.rbac}
+                    controlsId="desk-rbac-body"
+                    label="Super Admin RBAC section"
+                    onToggle={() => toggleSection('rbac')}
+                  />
+                </div>
               </div>
+
+              {!collapsedSections.rbac && (
+                <div id="desk-rbac-body" className="space-y-4">
+                  <p className="font-mono text-xs text-[var(--text-secondary)]">
+                    Public Attribution Preview: {previewInviteDisplayName}
+                  </p>
 
               <form
                 onSubmit={handleInviteEditor}
@@ -1250,7 +1597,7 @@ export function EditorialDeskPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-hairline)]">
-                      {activeEditors.map((ed) => {
+                      {paginatedActiveEditors.map((ed) => {
                         const edFullName = [
                           ed.first_name,
                           ed.middle_initial ? `${ed.middle_initial}.` : null,
@@ -1317,8 +1664,20 @@ export function EditorialDeskPage() {
                   </table>
                 </div>
 
+                {activeEditors.length > activeEditorsPageSize && (
+                  <DeskPagination
+                    totalItems={activeEditors.length}
+                    pageSize={activeEditorsPageSize}
+                    onPageSizeChange={setActiveEditorsPageSize}
+                    currentPage={activeEditorsPage}
+                    onPageChange={setActiveEditorsPage}
+                    pageSizeOptions={[5, 10, 25]}
+                    itemLabel="active accounts"
+                  />
+                )}
+
                 {showRevokedAccounts && revokedEditors.length > 0 && (
-                  <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-2">
+                  <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-3">
                     <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
                       Revoked Accounts ({revokedEditors.length})
                     </h4>
@@ -1335,7 +1694,7 @@ export function EditorialDeskPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--border-hairline)]">
-                          {revokedEditors.map((ed) => {
+                          {paginatedRevokedEditors.map((ed) => {
                             const edFullName = [
                               ed.first_name,
                               ed.middle_initial ? `${ed.middle_initial}.` : null,
@@ -1375,18 +1734,341 @@ export function EditorialDeskPage() {
                         </tbody>
                       </table>
                     </div>
+                    {revokedEditors.length > revokedEditorsPageSize && (
+                      <DeskPagination
+                        totalItems={revokedEditors.length}
+                        pageSize={revokedEditorsPageSize}
+                        onPageSizeChange={setRevokedEditorsPageSize}
+                        currentPage={revokedEditorsPage}
+                        onPageChange={setRevokedEditorsPage}
+                        pageSizeOptions={[5, 10, 25]}
+                        itemLabel="revoked accounts"
+                      />
+                    )}
                   </div>
                 )}
               </div>
+                </div>
+              )}
             </section>
           )}
+
+          {/* Human-Authored Manual Draft Workbench */}
+          <section
+            id="desk-manual-draft"
+            className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4"
+          >
+            <div
+              className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                collapsedSections.manualDraft ? '' : 'border-b border-[var(--border-hairline)] pb-4'
+              }`}
+            >
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  Write Human Draft (Manual Entry)
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Author a dossier entry directly from verified public documents without using AI
+                  generation. Saved drafts enter the Review Queue with automatic Wayback snapshot
+                  archiving and full RA 10175 attribution.
+                </p>
+              </div>
+              <SectionCollapseButton
+                collapsed={collapsedSections.manualDraft}
+                controlsId="desk-manual-draft-body"
+                label="Write Human Draft section"
+                onToggle={() => toggleSection('manualDraft')}
+              />
+            </div>
+
+            {!collapsedSections.manualDraft && (
+              <div id="desk-manual-draft-body">
+                <form onSubmit={handleCreateManualDraft} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <label
+                        htmlFor="manual-candidate"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Target Candidate *
+                      </label>
+                      <select
+                        id="manual-candidate"
+                        required
+                        value={manualCandidateId}
+                        onChange={(e) => setManualCandidateId(e.target.value)}
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                      >
+                        {candidates.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.full_name} ({c.office_sought})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-section"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Dossier Section *
+                      </label>
+                      <select
+                        id="manual-section"
+                        value={manualSectionType}
+                        onChange={(e) => setManualSectionType(e.target.value as DossierSectionType)}
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                      >
+                        {SECTION_TYPE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-doctype"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Primary Document Type *
+                      </label>
+                      <select
+                        id="manual-doctype"
+                        value={manualDocType}
+                        onChange={(e) => setManualDocType(e.target.value as DocumentType)}
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                      >
+                        <option value="LGU Transparency Portal">LGU Transparency Portal</option>
+                        <option value="COA Audit Report">COA Audit Report</option>
+                        <option value="Legislative Tracker">Legislative Tracker</option>
+                        <option value="COMELEC Filing">COMELEC Filing</option>
+                        <option value="Court / Ombudsman Record">Court / Ombudsman Record</option>
+                        <option value="News Archive">News Archive</option>
+                        <option value="Registry Record">Registry Record</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-badge"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Status Badge *
+                      </label>
+                      <select
+                        id="manual-badge"
+                        value={manualStatusBadge}
+                        onChange={(e) => setManualStatusBadge(e.target.value as DossierStatusBadge)}
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                      >
+                        {STATUS_BADGES.map((badge) => (
+                          <option key={badge} value={badge}>
+                            {badge}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="manual-url"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Primary Source URL (https://) *
+                      </label>
+                      <input
+                        id="manual-url"
+                        type="url"
+                        required
+                        value={manualSourceUrl}
+                        onChange={(e) => setManualSourceUrl(e.target.value)}
+                        placeholder="https://www.coa.gov.ph/... or https://legacy.senate.gov.ph/..."
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-date"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Date Record Occurred (Optional)
+                      </label>
+                      <input
+                        id="manual-date"
+                        type="date"
+                        value={manualRecordDate}
+                        onChange={(e) => setManualRecordDate(e.target.value)}
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-budget"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Budget / Amount in PHP (Optional)
+                      </label>
+                      <input
+                        id="manual-budget"
+                        type="text"
+                        maxLength={60}
+                        value={manualBudgetPhp}
+                        onChange={(e) => setManualBudgetPhp(e.target.value)}
+                        placeholder="e.g. PHP 14.5M"
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="manual-title"
+                      className="block text-xs font-semibold text-[var(--text-primary)]"
+                    >
+                      Neutral Headline *
+                    </label>
+                    <input
+                      id="manual-title"
+                      type="text"
+                      required
+                      maxLength={180}
+                      value={manualTitle}
+                      onChange={(e) => setManualTitle(e.target.value)}
+                      placeholder="Concise, neutral record title without adjectives or editorializing"
+                      className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="manual-summary"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Strict Attribution Factual Summary (RA 10175) *
+                      </label>
+                      <span className="text-[11px] text-[var(--text-secondary)]">
+                        Attribute claims to the primary document (minimum 10 characters)
+                      </span>
+                    </div>
+                    <textarea
+                      id="manual-summary"
+                      required
+                      minLength={10}
+                      maxLength={600}
+                      rows={3}
+                      value={manualSummary}
+                      onChange={(e) => setManualSummary(e.target.value)}
+                      placeholder="Example: According to Cebu Provincial Engineering Q3 2025 progress report, Phase 1 drainage rehabilitation reached 85% completion under Ordinance No. 2025-14."
+                      className="mt-1.5 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="manual-timeline"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Term / Timeline Reference (Optional)
+                      </label>
+                      <input
+                        id="manual-timeline"
+                        type="text"
+                        maxLength={80}
+                        value={manualTimeline}
+                        onChange={(e) => setManualTimeline(e.target.value)}
+                        placeholder="e.g. 2022-2025 Term · Q3 2024"
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-context-tag"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Structured Context Tag (Optional)
+                      </label>
+                      <select
+                        id="manual-context-tag"
+                        value={manualContextTag}
+                        onChange={(e) => setManualContextTag(e.target.value)}
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                      >
+                        <option value="">None</option>
+                        {contextTags.map((tag) => (
+                          <option key={tag.tag} value={tag.tag}>
+                            {tag.tag}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="manual-context-note"
+                        className="block text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        Context Note (Optional)
+                      </label>
+                      <input
+                        id="manual-context-note"
+                        type="text"
+                        maxLength={280}
+                        value={manualContextNote}
+                        onChange={(e) => setManualContextNote(e.target.value)}
+                        placeholder="Brief neutral scope or legal context"
+                        className="mt-1.5 w-full min-h-[40px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)]"
+                      />
+                    </div>
+                  </div>
+
+                  {manualError && (
+                    <DismissibleNotice
+                      tone="error"
+                      message={manualError}
+                      onDismiss={() => setManualError(null)}
+                    />
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      Authorship: Human Editor · Status: draft · Wayback Snapshot Assigned
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={manualSaving || !manualCandidateId}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-[var(--status-verified)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    >
+                      <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {manualSaving ? 'Saving & Archiving Source...' : 'Save Human Draft to Queue'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </section>
 
           {/* Gemini Structured Extraction Workbench */}
           <section
             id="desk-extractor"
             className="scroll-mt-24 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4"
           >
-            <div className="flex flex-col gap-2 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                collapsedSections.extractor ? '' : 'border-b border-[var(--border-hairline)] pb-4'
+              }`}
+            >
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
                   AI Structured Record Extractor (Draft-Only Pipeline)
@@ -1397,34 +2079,46 @@ export function EditorialDeskPage() {
                   PostgreSQL.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExtractSourceUrl(
-                      'https://www.coa.gov.ph/reports/annual-audit-reports/cebu-province-2025'
-                    );
-                    setExtractRawText(SAMPLE_AUDIT_EXCERPT);
-                  }}
-                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
-                >
-                  Load Sample COA Audit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExtractSourceUrl(
-                      'https://www.cebu.gov.ph/transparency/procurement-q3-2026'
-                    );
-                    setExtractRawText(SAMPLE_OPINIONATED_TEXT);
-                  }}
-                  className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
-                >
-                  Load Biased Text Test (RA 10175)
-                </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!collapsedSections.extractor && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExtractSourceUrl(
+                          'https://www.coa.gov.ph/reports/annual-audit-reports/cebu-province-2025'
+                        );
+                        setExtractRawText(SAMPLE_AUDIT_EXCERPT);
+                      }}
+                      className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
+                    >
+                      Load Sample COA Audit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExtractSourceUrl(
+                          'https://www.cebu.gov.ph/transparency/procurement-q3-2026'
+                        );
+                        setExtractRawText(SAMPLE_OPINIONATED_TEXT);
+                      }}
+                      className="min-h-[36px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
+                    >
+                      Load Biased Text Test (RA 10175)
+                    </button>
+                  </>
+                )}
+                <SectionCollapseButton
+                  collapsed={collapsedSections.extractor}
+                  controlsId="desk-extractor-body"
+                  label="AI Structured Record Extractor section"
+                  onToggle={() => toggleSection('extractor')}
+                />
               </div>
             </div>
 
+            {!collapsedSections.extractor && (
+              <div id="desk-extractor-body" className="space-y-4">
             <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -1680,27 +2374,39 @@ export function EditorialDeskPage() {
                 </button>
               </div>
             </form>
+              </div>
+            )}
           </section>
 
-          {/* Pending AI-Extracted Drafts */}
+          {/* Pending Drafts Review Queue (Human-Written & AI-Extracted) */}
           <section id="desk-drafts" className="scroll-mt-24 space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-                Pending AI-Extracted Drafts ({drafts.length})
-              </h2>
-              <span className="text-xs text-[var(--text-secondary)]">
-                Inspect AI JSON, Verify Primary Source &amp; Enforce RA 10175
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  Pending Drafts Review Queue ({drafts.length})
+                </h2>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Review Human-Written &amp; AI-Extracted Drafts, Verify Primary Sources &amp; Enforce RA 10175
+                </span>
+              </div>
+              <SectionCollapseButton
+                collapsed={collapsedSections.drafts}
+                controlsId="desk-drafts-body"
+                label="Pending Drafts Review Queue section"
+                onToggle={() => toggleSection('drafts')}
+              />
             </div>
 
+            {!collapsedSections.drafts && (
+              <div id="desk-drafts-body" className="space-y-4">
             {drafts.length === 0 ? (
               <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-xs text-[var(--text-secondary)]">
-                No pending drafts in the queue. Run the AI Structured Record Extractor above to
-                stage new draft items.
+                No pending drafts in the queue. Write a human draft or run the AI Structured Record
+                Extractor above to stage new draft items.
               </div>
             ) : (
               <div className="space-y-4">
-                {drafts.map((item) => {
+                {paginatedDrafts.map((item) => {
                   const edit = itemEdits[item.id] ?? {
                     title: item.title,
                     factual_summary: item.factual_summary,
@@ -1712,7 +2418,30 @@ export function EditorialDeskPage() {
                   const jsonOpen = expandedDraftJsonId === item.id;
                   const draftEditorName =
                     item.editor_pen_name || item.verified_by || editorProfile.display_name;
+                  const draftReviewerName = item.reviewer_pen_name || item.reviewed_by || null;
                   const draftEditedDate = formatDateLabel(item.updated_at);
+                  const isHumanDraft = item.id.startsWith('item-human-');
+                  const draftAuthorId =
+                    item.authored_by_editor_id ?? item.verified_by_editor_id ?? null;
+                  const isSelfAuthored =
+                    draftAuthorId !== null
+                      ? draftAuthorId === editorProfile.id
+                      : Boolean(
+                          item.verified_by &&
+                            (item.verified_by === editorProfile.display_name ||
+                              (editorProfile.pen_name &&
+                                item.verified_by === editorProfile.pen_name))
+                        );
+                  const isSensitiveDraft =
+                    isSensitiveDossierRecord({
+                      section_type: item.section_type,
+                      status_badge: item.status_badge,
+                    }) ||
+                    isSensitiveDossierRecord({
+                      section_type: item.section_type,
+                      status_badge: edit.status_badge,
+                    });
+                  const selfVerifyBlocked = isSensitiveDraft && isSelfAuthored;
 
                   return (
                     <article
@@ -1728,7 +2457,19 @@ export function EditorialDeskPage() {
                             {item.candidate_name}
                           </Link>
                           <span aria-hidden="true">·</span>
+                          <span className="font-mono text-[var(--text-primary)]">
+                            {isHumanDraft ? 'Human Draft' : 'AI-Extracted'}
+                          </span>
+                          <span aria-hidden="true">·</span>
                           <span className="font-mono">{item.section_type}</span>
+                          {isSensitiveDraft && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-semibold text-[var(--accent-red)]">
+                                Sensitive · 2-Writer Verification
+                              </span>
+                            </>
+                          )}
                           {item.budget_php && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -1762,6 +2503,17 @@ export function EditorialDeskPage() {
                               {draftEditorName}
                             </strong>
                           </span>
+                          {draftReviewerName && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                Reviewed by:{' '}
+                                <strong className="font-semibold text-[var(--status-verified)]">
+                                  {draftReviewerName}
+                                </strong>
+                              </span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span className="font-mono text-[var(--accent-red)]">
                             editorial_status: {item.editorial_status}
@@ -1775,7 +2527,7 @@ export function EditorialDeskPage() {
                             className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-blue)] cursor-pointer"
                           >
                             <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{jsonOpen ? 'Hide AI JSON' : 'Inspect AI JSON'}</span>
+                            <span>{jsonOpen ? 'Hide Draft JSON' : 'Inspect Draft JSON'}</span>
                           </button>
                           <a
                             href={item.source_url}
@@ -1944,6 +2696,17 @@ export function EditorialDeskPage() {
                         </div>
                       </div>
 
+                      {selfVerifyBlocked && (
+                        <div className="rounded border border-[var(--accent-red)]/50 bg-[var(--bg-primary)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+                          <strong className="text-[var(--accent-red)]">
+                            Two-Writer Verification Required:
+                          </strong>{' '}
+                          You authored this sensitive record (active COA Audit Flag, Ombudsman/court
+                          case, or controversy). Save any draft edits if needed, then another
+                          accredited writer must review and publish it.
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-hairline)] pt-3">
                         <button
                           type="button"
@@ -1955,23 +2718,54 @@ export function EditorialDeskPage() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleSaveDraftEdits(item.id)}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Save Draft Edits</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selfVerifyBlocked}
+                          title={
+                            selfVerifyBlocked
+                              ? 'Sensitive records require a second writer to verify and publish.'
+                              : undefined
+                          }
                           onClick={() => handlePublishDraft(item.id)}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[var(--status-verified)] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[var(--status-verified)] px-4 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Verify &amp; Publish to Dossier</span>
+                          <span>
+                            {selfVerifyBlocked
+                              ? 'Awaiting 2nd Writer Review'
+                              : isSelfAuthored
+                                ? 'Verify & Publish to Dossier'
+                                : 'Peer-Review & Publish to Dossier'}
+                          </span>
                         </button>
                       </div>
                     </article>
                   );
                 })}
+                <DeskPagination
+                  totalItems={drafts.length}
+                  pageSize={draftsPageSize}
+                  onPageSizeChange={setDraftsPageSize}
+                  currentPage={draftsPage}
+                  onPageChange={setDraftsPage}
+                  pageSizeOptions={[5, 10, 20]}
+                  itemLabel="drafts"
+                />
+              </div>
+            )}
               </div>
             )}
           </section>
 
           {/* URL-Gated Community Submissions Queue */}
           <section id="desk-community" className="scroll-mt-24 space-y-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                   URL-Gated Community Submissions ({pendingSubmissions.length} Pending)
@@ -1981,39 +2775,62 @@ export function EditorialDeskPage() {
                   dossiers with Wayback Snapshot
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSubmissionFilter('pending')}
-                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                    submissionFilter === 'pending'
-                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                  }`}
-                >
-                  Pending ({pendingSubmissions.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSubmissionFilter('all')}
-                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                    submissionFilter === 'all'
-                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                  }`}
-                >
-                  All ({submissions.length})
-                </button>
-              </div>
+              <SectionCollapseButton
+                collapsed={collapsedSections.community}
+                controlsId="desk-community-body"
+                label="Community Submissions section"
+                onToggle={() => toggleSection('community')}
+              />
             </div>
 
-            <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              {displayedSubmissions.length === 0 ? (
-                <div className="p-6 text-xs text-[var(--text-secondary)]">
-                  No community submissions in this view.
+            {!collapsedSections.community && (
+              <div id="desk-community-body" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Active Filter:{' '}
+                    <strong className="font-semibold text-[var(--text-primary)]">
+                      {submissionFilter === 'pending' ? 'Pending Review Only' : 'All Submissions'}
+                    </strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubmissionFilter('pending');
+                        setCommunityPage(1);
+                      }}
+                      className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                        submissionFilter === 'pending'
+                          ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Pending ({pendingSubmissions.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubmissionFilter('all');
+                        setCommunityPage(1);
+                      }}
+                      className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                        submissionFilter === 'all'
+                          ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      All ({submissions.length})
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                displayedSubmissions.map((sub) => (
+
+                <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                  {displayedSubmissions.length === 0 ? (
+                    <div className="p-6 text-xs text-[var(--text-secondary)]">
+                      No community submissions in this view.
+                    </div>
+                  ) : (
+                    paginatedSubmissions.map((sub) => (
                   <div key={sub.id} className="p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                       <div className="flex flex-wrap items-center gap-2">
@@ -2117,11 +2934,23 @@ export function EditorialDeskPage() {
                 ))
               )}
             </div>
+
+            <DeskPagination
+              totalItems={displayedSubmissions.length}
+              pageSize={communityPageSize}
+              onPageSizeChange={setCommunityPageSize}
+              currentPage={communityPage}
+              onPageChange={setCommunityPage}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="submissions"
+            />
+              </div>
+            )}
           </section>
 
           {/* Published Records Management & Official Response Statements */}
           <section id="desk-published" className="scroll-mt-24 space-y-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
                   Published Dossier Records &amp; Official Responses ({filteredPublishedItems.length})
@@ -2131,34 +2960,84 @@ export function EditorialDeskPage() {
                   Tags, or delete entries with verified_by_editor_id logging
                 </p>
               </div>
-
-              <div className="w-full sm:w-64">
-                <label htmlFor="published-cand-filter" className="sr-only">
-                  Filter published records by candidate
-                </label>
-                <select
-                  id="published-cand-filter"
-                  value={publishedCandidateFilter}
-                  onChange={(e) => setPublishedCandidateFilter(e.target.value)}
-                  className="w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
-                >
-                  <option value="all">All Candidates ({publishedItems.length})</option>
-                  {candidates.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.full_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SectionCollapseButton
+                collapsed={collapsedSections.published}
+                controlsId="desk-published-body"
+                label="Published Dossier Records section"
+                onToggle={() => toggleSection('published')}
+              />
             </div>
 
-            <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              {filteredPublishedItems.map((item) => {
+            {!collapsedSections.published && (
+              <div id="desk-published-body" className="space-y-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Filter by candidate dossier (persists across edits and page changes):
+                  </span>
+                  <div className="w-full sm:w-72">
+                    <label htmlFor="published-cand-filter" className="sr-only">
+                      Filter published records by candidate
+                    </label>
+                    <select
+                      id="published-cand-filter"
+                      value={publishedCandidateFilter}
+                      onChange={(e) => {
+                        setPublishedCandidateFilter(e.target.value);
+                        setPublishedPage(1);
+                      }}
+                      className="w-full min-h-[38px] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                    >
+                      <option value="all">All Candidates ({publishedItems.length})</option>
+                      {candidates.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.full_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                  {filteredPublishedItems.length === 0 ? (
+                    <div className="p-6 text-xs text-[var(--text-secondary)]">
+                      No published records match the selected candidate filter.
+                    </div>
+                  ) : (
+                    paginatedPublishedItems.map((item) => {
                 const isEditing = editingPublishedId === item.id;
                 const isAttachingResponse = officialResponseItemId === item.id;
                 const edit = itemEdits[item.id];
                 const editedDate = formatDateLabel(item.updated_at || item.verified_at);
                 const itemEditorName = item.editor_pen_name || item.verified_by;
+                const itemReviewerName = item.reviewer_pen_name || item.reviewed_by;
+                const itemAuthorId =
+                  item.authored_by_editor_id ?? item.verified_by_editor_id ?? null;
+                const isSelfAuthoredPublished =
+                  itemAuthorId !== null
+                    ? itemAuthorId === editorProfile.id
+                    : Boolean(
+                        (item.verified_by &&
+                          (item.verified_by === editorProfile.display_name ||
+                            (editorProfile.pen_name &&
+                              item.verified_by === editorProfile.pen_name))) ||
+                          item.updated_by_editor_id === editorProfile.id
+                      );
+                const isSensitivePublished =
+                  isSensitiveDossierRecord({
+                    section_type: item.section_type,
+                    status_badge: item.status_badge,
+                  }) ||
+                  (edit
+                    ? isSensitiveDossierRecord({
+                        section_type: item.section_type,
+                        status_badge: edit.status_badge,
+                      })
+                    : false);
+                const selfEditBlocked = isSensitivePublished && isSelfAuthoredPublished;
+                const pendingDelete = item.pending_action === 'delete';
+                const requestedDeleteSelf =
+                  pendingDelete && item.deletion_requested_by_editor_id === editorProfile.id;
+
                 return (
                   <div key={item.id} className="p-4 space-y-3">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -2206,6 +3085,15 @@ export function EditorialDeskPage() {
                               </span>
                             </>
                           )}
+                          {itemReviewerName && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[var(--accent-blue)]">
+                                Reviewed by:{' '}
+                                <strong className="font-semibold">{itemReviewerName}</strong>
+                              </span>
+                            </>
+                          )}
                         </div>
                         <p className="mt-1 font-display text-sm font-semibold text-[var(--text-primary)]">
                           {item.title}
@@ -2238,16 +3126,59 @@ export function EditorialDeskPage() {
                           <Pencil className="h-3 w-3" aria-hidden="true" />
                           <span>{isEditing ? 'Cancel' : 'Edit'}</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteItem(item.id, false)}
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-red)] hover:border-[var(--accent-red)] cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          <span>Delete</span>
-                        </button>
+                        {pendingDelete ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleCancelDeleteRequest(item.id)}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-blue)] cursor-pointer"
+                            >
+                              <span>Cancel Delete</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={requestedDeleteSelf}
+                              title={
+                                requestedDeleteSelf
+                                  ? 'A second accredited writer must confirm deletion of this published record.'
+                                  : undefined
+                              }
+                              onClick={() => handleDeleteItem(item.id, false)}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded bg-[var(--accent-red)] px-2.5 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                {requestedDeleteSelf
+                                  ? 'Awaiting 2nd Writer'
+                                  : 'Confirm Delete (2nd Writer)'}
+                              </span>
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteItem(item.id, false)}
+                            title="Deleting a published record requires verification from a second writer."
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-red)] hover:border-[var(--accent-red)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            <span>Request Delete</span>
+                          </button>
+                        )}
                       </div>
                     </div>
+
+                    {pendingDelete && (
+                      <div className="rounded border border-[var(--accent-red)]/50 bg-[var(--bg-primary)] px-3.5 py-2 text-xs text-[var(--text-primary)]">
+                        <strong className="text-[var(--accent-red)]">
+                          Pending Deletion (2-Writer Rule):
+                        </strong>{' '}
+                        Requested by{' '}
+                        <strong>{item.deletion_requested_by || 'an accredited writer'}</strong>.
+                        This record remains published until a second accredited writer confirms the
+                        deletion.
+                      </div>
+                    )}
 
                     {item.official_response && !isAttachingResponse && (
                       <div className="rounded bg-[var(--bg-primary)] p-3 text-xs space-y-1">
@@ -2522,103 +3453,167 @@ export function EditorialDeskPage() {
                             className="mt-1 w-full min-h-[36px] rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] px-3 py-1 font-mono text-xs text-[var(--text-primary)]"
                           />
                         </div>
+                        {selfEditBlocked && (
+                          <div className="sm:col-span-2 rounded border border-[var(--accent-red)]/50 bg-[var(--bg-primary)] px-3.5 py-2 text-xs text-[var(--text-primary)]">
+                            <strong className="text-[var(--accent-red)]">
+                              Two-Writer Verification Required:
+                            </strong>{' '}
+                            Self-verification is disallowed on sensitive records (active COA Audit
+                            Flags, Ombudsman/court cases). Another accredited writer must review and
+                            save edits to this entry.
+                          </div>
+                        )}
                         <div className="flex justify-end sm:col-span-2">
                           <button
                             type="button"
+                            disabled={selfEditBlocked}
                             onClick={() => handleSavePublishedEdit(item.id)}
-                            className="min-h-[36px] rounded bg-[var(--accent-blue)] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                            className="min-h-[36px] rounded bg-[var(--accent-blue)] px-4 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                           >
-                            Save Edit &amp; Log Editor
+                            {selfEditBlocked
+                              ? 'Awaiting 2nd Writer Review'
+                              : isSelfAuthoredPublished
+                                ? 'Save Edit & Log Editor'
+                                : 'Peer-Review Edit & Log Reviewer'}
                           </button>
                         </div>
                       </div>
                     )}
                   </div>
                 );
-              })}
+                  })
+                  )}
             </div>
+
+            <DeskPagination
+              totalItems={filteredPublishedItems.length}
+              pageSize={publishedPageSize}
+              onPageSizeChange={setPublishedPageSize}
+              currentPage={publishedPage}
+              onPageChange={setPublishedPage}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemLabel="published records"
+            />
+              </div>
+            )}
           </section>
 
           {/* PostgreSQL Internal Audit Accountability Log */}
           <section id="desk-audit-log" className="scroll-mt-24 space-y-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
                 <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-                  Internal Editorial Accountability Log
+                  Internal Editorial Accountability Log ({displayedAuditLogs.length})
                 </h2>
               </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setAuditLogTab('active')}
-                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                    auditLogTab === 'active'
-                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                  }`}
-                >
-                  Active Account Logs ({activeAuditLogs.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuditLogTab('revoked')}
-                  className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                    auditLogTab === 'revoked'
-                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                  }`}
-                >
-                  Revoked / Old Account Logs ({revokedAuditLogs.length})
-                </button>
-              </div>
+              <SectionCollapseButton
+                collapsed={collapsedSections.audit}
+                controlsId="desk-audit-body"
+                label="Internal Editorial Accountability Log section"
+                onToggle={() => toggleSection('audit')}
+              />
             </div>
 
-            <div className="overflow-x-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--text-secondary)]">
-                  <tr>
-                    <th className="px-4 py-2.5 font-semibold">Timestamp</th>
-                    <th className="px-4 py-2.5 font-semibold">Action</th>
-                    <th className="px-4 py-2.5 font-semibold">Editor ID</th>
-                    <th className="px-4 py-2.5 font-semibold">Editor Attribution</th>
-                    <th className="px-4 py-2.5 font-semibold">Entity</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {displayedAuditLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-4 text-[var(--text-secondary)]">
-                        {auditLogTab === 'active'
-                          ? 'No active editorial mutations logged yet. Publish, edit, attach an official response, or delete a record to log an accountable audit entry.'
-                          : 'No revoked or old account log entries.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    displayedAuditLogs.map((log) => (
-                      <tr key={log.id}>
-                        <td className="px-4 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
-                          {new Date(log.created_at).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[var(--text-primary)]">
-                          {log.action}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono tabular-nums text-[var(--accent-blue)]">
-                          #{log.verified_by_editor_id}
-                        </td>
-                        <td className="px-4 py-2.5 text-[var(--text-primary)]">
-                          {log.editor_display_name}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                          {log.entity_type}:{log.entity_id}
-                        </td>
+            {!collapsedSections.audit && (
+              <div id="desk-audit-body" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Active View:{' '}
+                    <strong className="font-semibold text-[var(--text-primary)]">
+                      {auditLogTab === 'active'
+                        ? 'Active Account Logs'
+                        : 'Revoked / Old Account Logs'}
+                    </strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuditLogTab('active');
+                        setAuditPage(1);
+                      }}
+                      className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                        auditLogTab === 'active'
+                          ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Active Account Logs ({activeAuditLogs.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuditLogTab('revoked');
+                        setAuditPage(1);
+                      }}
+                      className={`min-h-[34px] rounded border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                        auditLogTab === 'revoked'
+                          ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Revoked / Old Account Logs ({revokedAuditLogs.length})
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-primary)] text-[var(--text-secondary)]">
+                      <tr>
+                        <th className="px-4 py-2.5 font-semibold">Timestamp</th>
+                        <th className="px-4 py-2.5 font-semibold">Action</th>
+                        <th className="px-4 py-2.5 font-semibold">Editor ID</th>
+                        <th className="px-4 py-2.5 font-semibold">Editor Attribution</th>
+                        <th className="px-4 py-2.5 font-semibold">Entity</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-hairline)]">
+                      {displayedAuditLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-4 text-[var(--text-secondary)]">
+                            {auditLogTab === 'active'
+                              ? 'No active editorial mutations logged yet. Publish, edit, attach an official response, or delete a record to log an accountable audit entry.'
+                              : 'No revoked or old account log entries.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        paginatedAuditLogs.map((log) => (
+                          <tr key={log.id}>
+                            <td className="px-4 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
+                              {new Date(log.created_at).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono font-semibold text-[var(--text-primary)]">
+                              {log.action}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono tabular-nums text-[var(--accent-blue)]">
+                              #{log.verified_by_editor_id}
+                            </td>
+                            <td className="px-4 py-2.5 text-[var(--text-primary)]">
+                              {log.editor_display_name}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                              {log.entity_type}:{log.entity_id}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <DeskPagination
+                  totalItems={displayedAuditLogs.length}
+                  pageSize={auditPageSize}
+                  onPageSizeChange={setAuditPageSize}
+                  currentPage={auditPage}
+                  onPageChange={setAuditPage}
+                  pageSizeOptions={[10, 15, 25, 50]}
+                  itemLabel="log entries"
+                />
+              </div>
+            )}
           </section>
         </>
       )}

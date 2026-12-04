@@ -301,7 +301,7 @@ export function HighlightToolbar() {
             )}
 
             <div className="flex items-center justify-between pt-1 text-[10px] text-[var(--text-secondary)]">
-              <span>Non-partisan plain English</span>
+              <span>Informational summary · Verify with primary sources</span>
               <button
                 type="button"
                 onClick={handleSearchGoogle}

@@ -1697,8 +1697,10 @@ export const MOCK_CONTEXT_TAG_DEFINITIONS: ContextTagDefinition[] = [
 
 export const AI_EXTRACTION_GOVERNANCE_RULES: string[] = [
   'Primary Source Rule: No claim, date, budget figure, or legal status may appear without an explicit verifiable primary source link.',
-  'Neutral Attribution Rule (RA 10175): All findings are attributed neutrally to the issuing institution (e.g., "According to the COA 2025 Annual Audit Report...").',
-  'Structured Fact Verification: Automated drafting uses consistent, low-variance fact extraction anchored strictly to the cited document.',
-  'Human Editorial Approval: All AI-assisted drafts remain unpublished until verified and signed off by a human editor.',
+  'Neutral Attribution Rule (RA 10175): All findings—including Highlight-to-Explain definitions and plain-language incident summaries—are attributed neutrally to the issuing institution (e.g., "According to the COA 2025 Annual Audit Report...").',
+  'Human & AI-Assisted Drafting: Accredited writers may author manual drafts directly or use Google Search grounding and live HTML/PDF extraction (with Wayback fallback); both paths enforce primary source validation and draft staging.',
+  'Two-Writer Peer Verification (Defamation & Deletion Safeguard): Active COA Audit Flags, Ombudsman/court cases, audit controversies, and deleting existing published records disallow self-verification and require confirmation from at least one other accredited writer.',
+  'Public "Editor" & "Reviewed by" Attribution: Every entry separates when an event occurred ("Occurred") from its latest edit ("Edited"), and displays both the authoring writer ("Editor") and second-writer verifier ("Reviewed by") using their chosen Pen Name or standardized desk name.',
   'Permanent Archiving: Every primary source link is paired with an Internet Archive Wayback Machine snapshot to prevent post-election link rot.',
 ];
+
