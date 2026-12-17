@@ -1193,9 +1193,6 @@ ${sourceText}
       contents: prompt,
       config: {
         systemInstruction: EXTRACTION_SYSTEM_INSTRUCTION,
-        temperature: 0.1, 
-        topK: 20,         
-        topP: 0.90,
         responseMimeType: 'application/json',
         seed: 42,
         safetySettings: [
