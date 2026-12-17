@@ -71,15 +71,10 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'risa-hontiveros': {
-    electionLabel: 'Elected May 9, 2022 (2022–2028 Term) · Next Election: May 8, 2028',
-    shortLabel: '2022–2028 Term · Next Election: May 8, 2028',
+    electionLabel: 'Elected May 9, 2022 (2022–2028 Senate Term)',
+    shortLabel: 'Elected May 9, 2022 · 2022–2028 Term',
     shortPositions:
       'Recent govt roles: Senator (2016–Present) · Akbayan Party-list Rep (2004–2010)',
-    campaignWindow: {
-      start: '2028-02-08',
-      end: '2028-05-06',
-      electionDate: '2028-05-08',
-    },
     recentPositions: [
       { role: 'Senator of the Philippines', period: '2016–Present (2nd term: 2022–2028)' },
       {
@@ -129,7 +124,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'heidi-mendoza': {
-    electionLabel: 'May 12, 2025 Election (Completed) · Next Election: May 8, 2028',
+    electionLabel: 'May 12, 2025 Election (Completed)',
     shortLabel: 'May 12, 2025 Race (Completed)',
     shortPositions:
       'Recent govt roles: COA Commissioner (2011–2015) · COA OIC Chair (2015)',
@@ -234,8 +229,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'pamela-baricuatro': {
-    electionLabel:
-      'Elected May 12, 2025 (Completed · 2025–2028 Term) · Next Election: May 8, 2028',
+    electionLabel: 'Elected May 12, 2025 (Completed · 2025–2028 Term)',
     shortLabel: 'Elected May 12, 2025 (Completed)',
     shortPositions:
       'Recent govt roles: Cebu Governor (2025–Present) · No prior elected office before 2025',
@@ -273,8 +267,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'rhea-gullas': {
-    electionLabel:
-      'Re-elected May 12, 2025 (Completed · 2025–2028 Term) · Next Election: May 8, 2028',
+    electionLabel: 'Re-elected May 12, 2025 (Completed · 2025–2028 Term)',
     shortLabel: 'Elected May 12, 2025 (Completed)',
     shortPositions:
       'Recent govt roles: Cebu 1st Dist. Representative (2022–Present · 19th & 20th Congress)',
@@ -306,8 +299,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'rachel-del-mar': {
-    electionLabel:
-      'Re-elected May 12, 2025 (Completed · 2025–2028 Term) · Next Election: May 8, 2028',
+    electionLabel: 'Re-elected May 12, 2025 (Completed · 2025–2028 Term)',
     shortLabel: 'Elected May 12, 2025 (Completed)',
     shortPositions:
       'Recent govt roles: Cebu City North Rep (2022–Present, 2010–2013) · MTRCB/CCP Board (2007–2009)',
@@ -422,8 +414,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'nestor-archival': {
-    electionLabel:
-      'Elected May 12, 2025 (Completed · 2025–2028 Term) · Next Election: May 8, 2028',
+    electionLabel: 'Elected May 12, 2025 (Completed · 2025–2028 Term)',
     shortLabel: 'Elected May 12, 2025 (Completed)',
     shortPositions:
       'Recent govt roles: Cebu City Mayor (2025–Present) · Cebu City Councilor (multi-term, 1995–2025)',
@@ -478,8 +469,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
     ],
   },
   'samsam-gullas': {
-    electionLabel:
-      'Re-elected May 12, 2025 (Completed · 2025–2028 Term) · Next Election: May 8, 2028',
+    electionLabel: 'Re-elected May 12, 2025 (Completed · 2025–2028 Term)',
     shortLabel: 'Elected May 12, 2025 (Completed)',
     shortPositions:
       'Recent govt roles: Talisay City Mayor (2019–Present) · Cebu 1st Dist. Rep (2013–2019)',
@@ -515,31 +505,7 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
   },
 };
 
-export const NEXT_CAMPAIGN_WINDOW = {
-  // Official COMELEC campaign periods for the May 8, 2028 National & Local Elections
-  // (90 days prior for national posts, 45 days prior for local posts, ending 2 days before Election Day).
-  nationalStart: '2028-02-08',
-  localStart: '2028-03-24',
-  end: '2028-05-06',
-};
-
-export function isWithinActiveCampaignWindow(
-  scope: 'national' | 'local' = 'national',
-  referenceDate: Date = new Date()
-): boolean {
-  const isoDate = referenceDate.toISOString().slice(0, 10);
-  const start =
-    scope === 'national' ? NEXT_CAMPAIGN_WINDOW.nationalStart : NEXT_CAMPAIGN_WINDOW.localStart;
-  return isoDate >= start && isoDate <= NEXT_CAMPAIGN_WINDOW.end;
-}
-
 export function hasAnyActiveCampaignWindow(referenceDate: Date = new Date()): boolean {
-  if (
-    isWithinActiveCampaignWindow('national', referenceDate) ||
-    isWithinActiveCampaignWindow('local', referenceDate)
-  ) {
-    return true;
-  }
   const isoDate = referenceDate.toISOString().slice(0, 10);
   return Object.values(SLUG_ELECTION_MAP).some(
     (meta) =>
@@ -561,13 +527,13 @@ export function getCandidateElectionMeta(
     };
   }
   return {
-    electionLabel: 'May 12, 2025 Elections (Completed) · Next Election: May 8, 2028',
+    electionLabel: 'May 12, 2025 Elections (Completed)',
     shortLabel: 'May 12, 2025 Race (Completed)',
     shortPositions:
       candidate.candidate_type === 'incumbent'
         ? `Recent govt roles: Incumbent ${candidate.office_sought}`
         : 'Recent govt roles: Verified via public registry',
-    isElectionCompleted: !isWithinActiveCampaignWindow('national'),
+    isElectionCompleted: true,
     recentPositions: [],
     timelineTerms: [
       {
@@ -595,12 +561,9 @@ export function isCandidateCampaignActive(
 ): boolean {
   if (!candidate.is_active_campaign_pinned) return false;
   const meta = getCandidateElectionMeta(candidate);
-  if (meta.isElectionCompleted) return false;
-  if (meta.campaignWindow) {
-    const isoDate = referenceDate.toISOString().slice(0, 10);
-    return isoDate >= meta.campaignWindow.start && isoDate <= meta.campaignWindow.end;
-  }
-  return isWithinActiveCampaignWindow(candidate.scope, referenceDate);
+  if (meta.isElectionCompleted || !meta.campaignWindow) return false;
+  const isoDate = referenceDate.toISOString().slice(0, 10);
+  return isoDate >= meta.campaignWindow.start && isoDate <= meta.campaignWindow.end;
 }
 
 function extractTimelineYearRange(timeline?: string | null): { start: number; end: number } | null {

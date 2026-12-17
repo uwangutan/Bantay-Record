@@ -430,7 +430,7 @@ export function HowToPage() {
                 <span>2. Incumbent vs. Challenger &amp; Election Dates</span>
               </div>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Each race shows its election date and status (such as <strong className="text-[var(--text-primary)]">May 12, 2025 (Completed)</strong> or <strong className="text-[var(--text-primary)]">Next Election: May 8, 2028</strong>) so you know whether voting has finished:
+                Each race shows its verified election date and status (such as <strong className="text-[var(--text-primary)]">May 12, 2025 (Completed)</strong> or a confirmed active campaign date) so you know whether voting has finished:
               </p>
               <ul className="text-xs text-[var(--text-secondary)] space-y-1.5 list-disc pl-4">
                 <li><strong className="text-[var(--text-primary)]">Incumbent:</strong> Already held that public office going into the race, so their record includes past promises, budgets, and COA audits.</li>
@@ -555,7 +555,7 @@ export function HowToPage() {
             <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-4 space-y-1">
               <p className="font-bold text-[var(--text-primary)]">⑦ Election Date &amp; Status</p>
               <p className="text-[var(--text-secondary)]">
-                Shows the exact election date and whether the race is already completed (such as May 12, 2025) or upcoming (May 8, 2028).
+                Shows the election date and whether the race is already completed (such as May 12, 2025) or part of a confirmed active campaign period.
               </p>
             </div>
 
@@ -1210,7 +1210,7 @@ export function HowToPage() {
             Ready to inspect your local ballot?
           </h2>
           <p className="text-xs text-[var(--text-secondary)]">
-            Enter your barangay and see verified candidate records for May 8, 2028.
+            Enter your barangay and see verified candidate records.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

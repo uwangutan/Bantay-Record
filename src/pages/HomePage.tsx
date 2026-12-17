@@ -371,7 +371,7 @@ export function HomePage() {
                 May 12, 2025 Elections (Completed)
               </strong>
               <span aria-hidden="true"> · </span>
-              <span>Next National &amp; Local Elections: May 8, 2028</span>
+              <span>Active campaigns appear only when officially announced and within campaign period</span>
             </p>
           </div>
 
@@ -749,7 +749,7 @@ export function HomePage() {
           <BallotBracket
             id="bracket-national"
             title="01. National Positions"
-            subtitle="President, Vice President & Senators · May 12, 2025 Race (Completed) & 2028 Cycle"
+            subtitle="President, Vice President & Senators · May 12, 2025 Race (Completed)"
             candidates={ballot.national}
             activeCampaignMode={activeCampaignMode}
             candidateFilter={candidateFilter}
