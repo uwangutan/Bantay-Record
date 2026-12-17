@@ -543,6 +543,17 @@ export const MOCK_SOURCES: ArchivedSource[] = [
     snapshot_timestamp: '2018-09-17T06:57:56Z',
     is_primary_live: true,
   },
+  {
+    id: 'src-dummy-comelec-2026',
+    title: 'Dummy Record Sample Citation — 2026 Active Campaign Calendar Test',
+    publisher: 'Commission on Elections (COMELEC) — Dummy Record',
+    document_type: 'COMELEC Filing',
+    published_date: '2026-11-16',
+    original_url: 'https://comelec.gov.ph/',
+    archive_url: 'https://web.archive.org/web/20261116000000/https://comelec.gov.ph/',
+    snapshot_timestamp: '2026-11-16T00:00:00Z',
+    is_primary_live: true,
+  },
 ];
 
 export const MOCK_CANDIDATES: Candidate[] = [
@@ -556,7 +567,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     office_sought: 'Senator',
     scope: 'national',
     candidate_type: 'incumbent',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-11-27',
     verified_by_desk: 'Editorial Desk Manila',
     summary_metrics: {
@@ -704,7 +715,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     office_sought: 'Senator',
     scope: 'national',
     candidate_type: 'challenger',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-09-28',
     verified_by_desk: 'Editorial Desk Manila',
     summary_metrics: {
@@ -775,7 +786,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     scope: 'local',
     candidate_type: 'incumbent',
     province: 'Cebu',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2025-12-04',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -898,7 +909,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     scope: 'local',
     candidate_type: 'challenger',
     province: 'Cebu',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-08-25',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -993,7 +1004,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     candidate_type: 'incumbent',
     province: 'Cebu',
     congressional_district: 'Cebu 1st District',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-04-16',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -1105,7 +1116,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     candidate_type: 'incumbent',
     province: 'Cebu',
     congressional_district: 'Cebu City 1st District (North)',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2025-12-02',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -1238,7 +1249,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     candidate_type: 'incumbent',
     province: 'Cebu',
     city_municipality: 'Cebu City',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-11-15',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -1426,7 +1437,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     candidate_type: 'challenger',
     province: 'Cebu',
     city_municipality: 'Cebu City',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-10-03',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -1498,7 +1509,7 @@ export const MOCK_CANDIDATES: Candidate[] = [
     candidate_type: 'incumbent',
     province: 'Cebu',
     city_municipality: 'Talisay City',
-    is_active_campaign_pinned: true,
+    is_active_campaign_pinned: false,
     last_verified_at: '2026-10-09',
     verified_by_desk: 'Cebu Regional Desk',
     summary_metrics: {
@@ -1572,6 +1583,50 @@ export const MOCK_CANDIDATES: Candidate[] = [
         editorial_status: 'published',
         verified_by: 'Andrea M. Navarro',
         verified_at: '2026-10-09',
+      },
+    ],
+  },
+  {
+    id: 'cand-nat-sen-99',
+    slug: 'dummy-record',
+    ballot_number: 99,
+    full_name: 'Dummy Record (2026 Active Campaign)',
+    ballot_name: '99. DUMMY RECORD (DEMO)',
+    party_or_coalition: 'Dummy Record — Demo Coalition',
+    office_sought: 'Senator',
+    scope: 'national',
+    candidate_type: 'incumbent',
+    is_active_campaign_pinned: true,
+    last_verified_at: '2026-12-16',
+    verified_by_desk: 'Editorial Desk Manila (Dummy Record)',
+    summary_metrics: {
+      promises_total: 1,
+      promises_completed: 0,
+      projects_active: 0,
+      projects_completed: 0,
+      coa_flags_count: 0,
+      bills_authored: 0,
+    },
+    dossier_items: [
+      {
+        id: 'item-dummy-record-1',
+        candidate_id: 'cand-nat-sen-99',
+        section_type: 'promise',
+        title: 'Dummy Record — 2026 Active Campaign Test Entry',
+        factual_summary:
+          'According to COMELEC campaign calendar test records, this dummy record represents an active campaign dated November 16 to December 30, 2026 to verify active campaign pinning.',
+        status_badge: 'In Progress',
+        suggested_context_tag: null,
+        context_note:
+          'Dummy Record only — created to verify 2026 active campaign pinning behavior; not a real candidate.',
+        timeline: 'Nov 16 – Dec 30, 2026',
+        record_date: '2026-11-16',
+        source_id: 'src-dummy-comelec-2026',
+        source_url: 'https://comelec.gov.ph/',
+        archive_url: 'https://web.archive.org/web/20261116000000/https://comelec.gov.ph/',
+        editorial_status: 'published',
+        verified_by: 'Editorial Desk Manila',
+        verified_at: '2026-12-16',
       },
     ],
   },

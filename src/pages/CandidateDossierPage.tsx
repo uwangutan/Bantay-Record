@@ -23,7 +23,11 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommunitySubmissionModal } from '../components/CommunitySubmissionModal';
 import { explainCivicTerm, getCandidateBySlug, resolveWaybackUrl } from '../lib/api';
-import { buildCandidateTermTimeline, getCandidateElectionMeta } from '../lib/electionCycle';
+import {
+  buildCandidateTermTimeline,
+  getCandidateElectionMeta,
+  isCandidateCampaignActive,
+} from '../lib/electionCycle';
 import { Link } from '../lib/router';
 import type {
   ArchivedSource,
@@ -988,7 +992,7 @@ export function CandidateDossierPage({ slug }: { slug: string }) {
           <span>{jurisdictionText}</span>
           <span aria-hidden="true">·</span>
           <span>{candidate.party_or_coalition}</span>
-          {candidate.is_active_campaign_pinned && (
+          {isCandidateCampaignActive(candidate) && (
             <>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">

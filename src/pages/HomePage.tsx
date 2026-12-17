@@ -17,7 +17,11 @@ import {
   getBallotForLocation,
   searchLocations,
 } from '../lib/api';
-import { getCandidateElectionMeta } from '../lib/electionCycle';
+import {
+  getCandidateElectionMeta,
+  hasAnyActiveCampaignWindow,
+  isCandidateCampaignActive,
+} from '../lib/electionCycle';
 import { Link, useRouter } from '../lib/router';
 import type { BallotLookupResult, Candidate, LocationBarangay } from '../types';
 
@@ -75,7 +79,7 @@ function BallotBracket({
       ) : (
         <div className="divide-y divide-[var(--border-hairline)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
           {candidates.map((cand) => {
-            const isPinned = activeCampaignMode && cand.is_active_campaign_pinned;
+            const isPinned = activeCampaignMode && isCandidateCampaignActive(cand);
             const tier1Count =
               cand.challenger_records?.filter((r) => r.tier === 1).length ?? 0;
             const electionMeta = getCandidateElectionMeta(cand);
@@ -214,7 +218,9 @@ export function HomePage() {
   const [locationResults, setLocationResults] = useState<LocationBarangay[]>([]);
   const [selectedLocationId, setSelectedLocationId] = useState<string>('loc-cebu-lahug');
   const [candidateFilter, setCandidateFilter] = useState<CandidateFilter>('all');
-  const [activeCampaignMode, setActiveCampaignMode] = useState<boolean>(true);
+  const [activeCampaignMode, setActiveCampaignMode] = useState<boolean>(() =>
+    hasAnyActiveCampaignWindow()
+  );
   const [ballot, setBallot] = useState<BallotLookupResult | null>(null);
   const [allCandidates, setAllCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -342,7 +348,7 @@ export function HomePage() {
     ];
     return {
       total: combined.length,
-      pinned: combined.filter((c) => c.is_active_campaign_pinned).length,
+      pinned: combined.filter((c) => isCandidateCampaignActive(c)).length,
       incumbents: combined.filter((c) => c.candidate_type === 'incumbent').length,
       challengers: combined.filter((c) => c.candidate_type === 'challenger').length,
     };

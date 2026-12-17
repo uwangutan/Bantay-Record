@@ -5,6 +5,7 @@ import {
   MOCK_DONOR_LEDGER,
 } from '../data/mockDb.ts';
 import { isSensitiveDossierRecord } from '../lib/editorialRules.ts';
+import { isCandidateCampaignActive } from '../lib/electionCycle.ts';
 import { formatStandardizedEditorName } from '../lib/nameFormat.ts';
 import type {
   ArchivedSource,
@@ -213,8 +214,10 @@ function mapSubmissionRow(
 
 function sortByBallotRule(list: Candidate[], activeCampaignMode: boolean): Candidate[] {
   return [...list].sort((a, b) => {
-    if (activeCampaignMode && a.is_active_campaign_pinned !== b.is_active_campaign_pinned) {
-      return a.is_active_campaign_pinned ? -1 : 1;
+    const aPinned = activeCampaignMode && isCandidateCampaignActive(a);
+    const bPinned = activeCampaignMode && isCandidateCampaignActive(b);
+    if (aPinned !== bPinned) {
+      return aPinned ? -1 : 1;
     }
     return a.ballot_number - b.ballot_number;
   });

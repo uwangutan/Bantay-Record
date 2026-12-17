@@ -191,11 +191,24 @@ export async function ensureDatabaseSeeded(): Promise<void> {
           .onConflictDoNothing();
       }
 
-      // Sync summaryMetrics for seeded incumbents based on actual published dossier items
+      // Sync summaryMetrics and post-election campaign pin state for seeded candidates
+      const mockById = new Map(MOCK_CANDIDATES.map((c) => [c.id, c]));
       const existingCandidates = await db.select().from(candidates);
       const publishedRows = await db.select().from(dossierItems);
       for (const cand of existingCandidates) {
-        if (cand.candidateType !== 'incumbent') continue;
+        const mockCand = mockById.get(cand.id);
+        const pinChanged =
+          Boolean(mockCand) && mockCand!.is_active_campaign_pinned !== cand.isActiveCampaignPinned;
+
+        if (cand.candidateType !== 'incumbent') {
+          if (pinChanged && mockCand) {
+            await db
+              .update(candidates)
+              .set({ isActiveCampaignPinned: mockCand.is_active_campaign_pinned })
+              .where(eq(candidates.id, cand.id));
+          }
+          continue;
+        }
         const candItems = publishedRows.filter(
           (i) => i.candidateId === cand.id && i.editorialStatus === 'published' && !i.deletedAt
         );
@@ -214,10 +227,17 @@ export async function ensureDatabaseSeeded(): Promise<void> {
           projects_active: projects.filter((p) => p.statusBadge === 'In Progress').length,
           coa_flags_count: flags.length,
         };
-        if (JSON.stringify(nextMetrics) !== JSON.stringify(cand.summaryMetrics)) {
+        const metricsChanged =
+          JSON.stringify(nextMetrics) !== JSON.stringify(cand.summaryMetrics);
+        if (metricsChanged || (pinChanged && mockCand)) {
           await db
             .update(candidates)
-            .set({ summaryMetrics: nextMetrics })
+            .set({
+              ...(metricsChanged ? { summaryMetrics: nextMetrics } : {}),
+              ...(pinChanged && mockCand
+                ? { isActiveCampaignPinned: mockCand.is_active_campaign_pinned }
+                : {}),
+            })
             .where(eq(candidates.id, cand.id));
         }
       }

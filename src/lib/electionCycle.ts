@@ -1,4 +1,4 @@
-import type { Candidate, ChallengerTierRecord, DossierItem } from '../types';
+import type { Candidate, ChallengerTierRecord, DossierItem } from '../types/civic.ts';
 
 export interface GovernmentPositionRecord {
   role: string;
@@ -17,10 +17,18 @@ export interface TermPositionRecord {
   linkedChallengerIds?: string[];
 }
 
+export interface CampaignWindowDates {
+  start: string;
+  end: string;
+  electionDate: string;
+}
+
 export interface CandidateElectionMeta {
   electionLabel: string;
   shortLabel: string;
   shortPositions: string;
+  isElectionCompleted?: boolean;
+  campaignWindow?: CampaignWindowDates;
   recentPositions: GovernmentPositionRecord[];
   timelineTerms: TermPositionRecord[];
 }
@@ -32,11 +40,46 @@ export interface CandidateTermTimelineGroup {
 }
 
 const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
+  'dummy-record': {
+    electionLabel:
+      'Dummy Record · 2026 Active Campaign (Nov 16 – Dec 30, 2026 · Election: Dec 31, 2026)',
+    shortLabel: '2026 Active Campaign (Dummy Record · Nov 16 – Dec 30, 2026)',
+    shortPositions: 'Dummy record for testing active campaign pinning (dated 2026)',
+    isElectionCompleted: false,
+    campaignWindow: {
+      start: '2026-11-16',
+      end: '2026-12-30',
+      electionDate: '2026-12-31',
+    },
+    recentPositions: [
+      {
+        role: 'Dummy Record — Sample 2026 Active Campaign Entry',
+        period: 'Nov 16 – Dec 30, 2026 (Demo Active Campaign)',
+      },
+    ],
+    timelineTerms: [
+      {
+        id: 'dummy-2026-campaign',
+        role: 'Dummy Record — 2026 Active Campaign Window',
+        period: 'Nov 16 – Dec 31, 2026',
+        institution: 'Dummy Record Test Entry (2026 Active Campaign)',
+        termStatus: 'Current Term',
+        startDate: '2026-11-16',
+        endDate: '2026-12-31',
+        linkedItemIds: ['item-dummy-record-1'],
+      },
+    ],
+  },
   'risa-hontiveros': {
     electionLabel: 'Elected May 9, 2022 (2022–2028 Term) · Next Election: May 8, 2028',
     shortLabel: '2022–2028 Term · Next Election: May 8, 2028',
     shortPositions:
       'Recent govt roles: Senator (2016–Present) · Akbayan Party-list Rep (2004–2010)',
+    campaignWindow: {
+      start: '2028-02-08',
+      end: '2028-05-06',
+      electionDate: '2028-05-08',
+    },
     recentPositions: [
       { role: 'Senator of the Philippines', period: '2016–Present (2nd term: 2022–2028)' },
       {
@@ -472,34 +515,92 @@ const SLUG_ELECTION_MAP: Record<string, CandidateElectionMeta> = {
   },
 };
 
+export const NEXT_CAMPAIGN_WINDOW = {
+  // Official COMELEC campaign periods for the May 8, 2028 National & Local Elections
+  // (90 days prior for national posts, 45 days prior for local posts, ending 2 days before Election Day).
+  nationalStart: '2028-02-08',
+  localStart: '2028-03-24',
+  end: '2028-05-06',
+};
+
+export function isWithinActiveCampaignWindow(
+  scope: 'national' | 'local' = 'national',
+  referenceDate: Date = new Date()
+): boolean {
+  const isoDate = referenceDate.toISOString().slice(0, 10);
+  const start =
+    scope === 'national' ? NEXT_CAMPAIGN_WINDOW.nationalStart : NEXT_CAMPAIGN_WINDOW.localStart;
+  return isoDate >= start && isoDate <= NEXT_CAMPAIGN_WINDOW.end;
+}
+
+export function hasAnyActiveCampaignWindow(referenceDate: Date = new Date()): boolean {
+  if (
+    isWithinActiveCampaignWindow('national', referenceDate) ||
+    isWithinActiveCampaignWindow('local', referenceDate)
+  ) {
+    return true;
+  }
+  const isoDate = referenceDate.toISOString().slice(0, 10);
+  return Object.values(SLUG_ELECTION_MAP).some(
+    (meta) =>
+      meta.isElectionCompleted === false &&
+      Boolean(meta.campaignWindow) &&
+      isoDate >= meta.campaignWindow!.start &&
+      isoDate <= meta.campaignWindow!.end
+  );
+}
+
 export function getCandidateElectionMeta(
   candidate: Pick<Candidate, 'slug' | 'office_sought' | 'candidate_type'>
 ): CandidateElectionMeta {
-  return (
-    SLUG_ELECTION_MAP[candidate.slug] ?? {
-      electionLabel: 'May 12, 2025 Elections (Completed) · Next Election: May 8, 2028',
-      shortLabel: 'May 12, 2025 Race (Completed)',
-      shortPositions:
-        candidate.candidate_type === 'incumbent'
-          ? `Recent govt roles: Incumbent ${candidate.office_sought}`
-          : 'Recent govt roles: Verified via public registry',
-      recentPositions: [],
-      timelineTerms: [
-        {
-          id: 'default-office-term',
-          role:
-            candidate.candidate_type === 'incumbent'
-              ? candidate.office_sought
-              : `${candidate.office_sought} Candidate`,
-          period: '2025–Present',
-          institution: 'Public Accountability Record',
-          termStatus: candidate.candidate_type === 'incumbent' ? 'Current Term' : '2025 Candidacy',
-          startDate: '2022-01-01',
-          endDate: null,
-        },
-      ],
-    }
-  );
+  const mapped = SLUG_ELECTION_MAP[candidate.slug];
+  if (mapped) {
+    return {
+      isElectionCompleted: true,
+      ...mapped,
+    };
+  }
+  return {
+    electionLabel: 'May 12, 2025 Elections (Completed) · Next Election: May 8, 2028',
+    shortLabel: 'May 12, 2025 Race (Completed)',
+    shortPositions:
+      candidate.candidate_type === 'incumbent'
+        ? `Recent govt roles: Incumbent ${candidate.office_sought}`
+        : 'Recent govt roles: Verified via public registry',
+    isElectionCompleted: !isWithinActiveCampaignWindow('national'),
+    recentPositions: [],
+    timelineTerms: [
+      {
+        id: 'default-office-term',
+        role:
+          candidate.candidate_type === 'incumbent'
+            ? candidate.office_sought
+            : `${candidate.office_sought} Candidate`,
+        period: '2025–Present',
+        institution: 'Public Accountability Record',
+        termStatus: candidate.candidate_type === 'incumbent' ? 'Current Term' : '2025 Candidacy',
+        startDate: '2022-01-01',
+        endDate: null,
+      },
+    ],
+  };
+}
+
+export function isCandidateCampaignActive(
+  candidate: Pick<
+    Candidate,
+    'slug' | 'office_sought' | 'candidate_type' | 'scope' | 'is_active_campaign_pinned'
+  >,
+  referenceDate: Date = new Date()
+): boolean {
+  if (!candidate.is_active_campaign_pinned) return false;
+  const meta = getCandidateElectionMeta(candidate);
+  if (meta.isElectionCompleted) return false;
+  if (meta.campaignWindow) {
+    const isoDate = referenceDate.toISOString().slice(0, 10);
+    return isoDate >= meta.campaignWindow.start && isoDate <= meta.campaignWindow.end;
+  }
+  return isWithinActiveCampaignWindow(candidate.scope, referenceDate);
 }
 
 function extractTimelineYearRange(timeline?: string | null): { start: number; end: number } | null {
